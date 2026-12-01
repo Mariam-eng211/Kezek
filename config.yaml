@@ -1,0 +1,65 @@
+# Kezek: every assumption in one place.
+# Each entry: value, tag (measured | cited | assumption), note.
+# Rule from the plan: if a number is not in here, it should not be in the deck.
+
+sim:                       # owner: T1
+  grid_n:
+    value: 12
+    tag: assumption
+    note: "12 x 12 = 144 cells, one held-out aerial image per cell"
+  n_drones:
+    value: 3
+    tag: assumption
+    note: "Three simulated drones, all starting at cell (0, 0)"
+  verify_ticks:
+    value: 3
+    tag: assumption
+    note: "Ticks a drone spends over a cell to verify it (moving one cell = 1 tick)"
+  heartbeat_timeout:
+    value: 5
+    tag: assumption
+    note: "Ticks of silence before a drone is declared lost and its claimed cells are released"
+  event_at_share:
+    value: 0.40
+    tag: assumption
+    note: "Drone loss and link loss happen at 40% of T_sweep (the no-event row-sweep time)"
+  drone_loss_id:
+    value: 2
+    tag: assumption
+    note: "Which drone is lost in the drone-loss scenario (ids are 1-based: Drone 1..3)"
+  max_ticks_factor:
+    value: 6
+    tag: assumption
+    note: "Safety cap: a mission stops after about this many times a row-sweep length, whatever happens"
+
+experiments:               # owner: T1
+  kezek_scorer:
+    value: model
+    tag: assumption
+    note: "Scores Kezek uses: 'model', or 'ndvi' if the model does not beat NDVI (Wed 21:30 kill criterion)"
+  d_cutoff:
+    value: 0.25
+    tag: assumption
+    note: "D25 = share of stressed cells verified by 25% of T_sweep"
+  n_fields:
+    value: 20
+    tag: assumption
+    note: "Fields per experiment (seeds 0..19). Raise to 50 on Sat if time allows"
+  curve_max:
+    value: 1.5
+    tag: assumption
+    note: "Discovery curves are resampled from 0% to 150% of T_sweep"
+  curve_step:
+    value: 0.05
+    tag: assumption
+    note: "Resample step for discovery curves (5% of T_sweep)"
+
+model:                     # owner: T2 (T1 does not read these; kept here so all assumptions live in one file)
+  label_threshold:
+    value: 0.05
+    tag: assumption
+    note: "A cell is stressed if a target class covers >= 5% of the valid area"
+  top_share:
+    value: 0.20
+    tag: assumption
+    note: "E2 recall is measured in the top 20% of cells by score"

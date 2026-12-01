@@ -1,0 +1,8 @@
+# T1 (simulation and experiments). Tested on Python 3.11 and 3.13.
+# T2 adds scikit-learn, pillow, joblib; T3 adds streamlit.
+# After Day 1, replace this file with `pip freeze > requirements.txt` from the demo laptop.
+numpy>=1.26,<3
+pandas>=2.1,<4
+matplotlib>=3.8,<4
+pyyaml>=6.0,<7
+pytest>=8,<10
