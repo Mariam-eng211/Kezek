@@ -1,0 +1,17 @@
+# Never committed (plan: dataset and weights stay out until the licence is confirmed)
+data/
+outputs/
+wheels/
+*.joblib
+*.pt
+*.pth
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
