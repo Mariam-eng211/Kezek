@@ -1,0 +1,23 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "name": "E1 (fake scores)", "type": "debugpy", "request": "launch",
+      "program": "${workspaceFolder}/scripts/run_e1.py", "args": ["--fake"],
+      "cwd": "${workspaceFolder}", "console": "integratedTerminal" },
+    { "name": "E1 (real scores.csv)", "type": "debugpy", "request": "launch",
+      "program": "${workspaceFolder}/scripts/run_e1.py",
+      "cwd": "${workspaceFolder}", "console": "integratedTerminal" },
+    { "name": "E3 (fake scores)", "type": "debugpy", "request": "launch",
+      "program": "${workspaceFolder}/scripts/run_e3.py", "args": ["--fake"],
+      "cwd": "${workspaceFolder}", "console": "integratedTerminal" },
+    { "name": "E3 (real scores.csv)", "type": "debugpy", "request": "launch",
+      "program": "${workspaceFolder}/scripts/run_e3.py",
+      "cwd": "${workspaceFolder}", "console": "integratedTerminal" },
+    { "name": "Demo run: seed 0, link lost, PNG (fake)", "type": "debugpy", "request": "launch",
+      "program": "${workspaceFolder}/scripts/run_demo.py",
+      "args": ["--fake", "--seed", "0", "--scenario", "link_lost", "--png"],
+      "cwd": "${workspaceFolder}", "console": "integratedTerminal" },
+    { "name": "pytest", "type": "debugpy", "request": "launch", "module": "pytest",
+      "args": ["-q"], "cwd": "${workspaceFolder}", "console": "integratedTerminal" }
+  ]
+}
