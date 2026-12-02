@@ -63,3 +63,25 @@ model:                     # owner: T2 (T1 does not read these; kept here so all
     value: 0.20
     tag: assumption
     note: "E2 recall is measured in the top 20% of cells by score"
+
+cost:                      # owner: Biz (read by the app's Cost tab). Replace values with interview answers.
+  hectares:
+    value: 50
+    tag: assumption
+    note: "Hectares per cooperative; replace with interview answers"
+  inspections_per_season:
+    value: 4
+    tag: assumption
+    note: "Drone inspections per season; replace with interview answers"
+  operator_cost_kgs_per_ha:
+    value: 300
+    tag: assumption
+    note: "What an operator would charge per hectare per inspection; ask Agrodrone.kg in an interview"
+  kezek_fee_kgs_per_ha_season:
+    value: 200
+    tag: assumption
+    note: "Our proposed software fee per hectare per season"
+  agrodrone_spraying_kgs_per_ha:
+    value: 1200
+    tag: cited
+    note: "Agrodrone.kg spraying price, FAO AgriTech Observatory"

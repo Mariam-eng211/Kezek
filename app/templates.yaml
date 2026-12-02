@@ -1,0 +1,36 @@
+# Cooperative report texts.  Owner: Biz.
+# The app reads this file; change the words here, not in app.py.
+# !! The Kyrgyz (ky) lines are DRAFTS. A native speaker must read them aloud before Fri 17:00.
+# The app shows the cell name (e.g. C8: row letter A-L, column 1-12) before each message.
+
+title:
+  ky: "Алгач текшерүүчү 5 аянт"
+  ru: "5 участков, которые нужно проверить первыми"
+
+labels:
+  cell:
+    ky: "Аянт"
+    ru: "Участок"
+  score:
+    ky: "AI баасы"
+    ru: "Оценка AI"
+
+# Score cut-offs for choosing a message (assumption, not measured).
+bands:
+  likely_stress: 0.5
+  uncertain: 0.3
+
+messages:
+  likely_stress:
+    ky: "Өсүмдүктөрдө стресс болушу мүмкүн (кургакчылык, отоо чөп же азык жетишсиздиги). Жеринен барып текшериңиз."
+    ru: "Возможен стресс посевов (сухость, сорняки или нехватка питания). Проверьте на месте."
+  uncertain:
+    ky: "Модель так эмес. Кийинки айланууда жеринен текшериңиз."
+    ru: "Модель не уверена. Проверьте на месте при следующем обходе."
+  no_problem:
+    ky: "Стресс белгилери байкалган жок. Пландуу текшерүү."
+    ru: "Признаков стресса не видно. Плановая проверка."
+
+footer:
+  ky: "Жеринен текшериңиз. Бул диагноз эмес, кеңеш гана."
+  ru: "Проверьте на месте. Это подсказка, а не диагноз."

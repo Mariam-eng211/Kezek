@@ -1,267 +1,381 @@
+"""Kezek demo app.   Run from the repo root:  streamlit run app/app.py
+
+UI design: T3. Simulation: T1 (kezek package). Scores and thumbnails: T2 (outputs/).
+Texts: Biz (app/templates.yaml). Assumptions: config.yaml.
+
+Rule from the plan: every number on screen comes from a file or from the simulator.
+Nothing is typed in by hand. The app never trains anything and works with Wi-Fi off.
+"""
+from __future__ import annotations
+
+import sys
 import time
-import numpy as np
-import pandas as pd
-import streamlit as st
-import matplotlib.pyplot as plt
-import matplotlib.patches as patches
+from pathlib import Path
 
-# Настройка страницы
-st.set_page_config(page_title='Kezek', layout='wide')
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-# Четыре вкладки по спецификации
-mission, results, report, cost = st.tabs(
-    ['Mission', 'Results', 'Cooperative report', 'Cost']
-)
+import matplotlib  # noqa: E402
+matplotlib.use("Agg")
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+import streamlit as st  # noqa: E402
+import yaml  # noqa: E402
+from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
-# --- Загрузка данных или генерация тестового поля (12x12) ---
-@st.cache_data
-def get_field_data(seed: int):
-    rng = np.random.default_rng(seed)
-    grid_size = 12
-    cells = []
+from kezek.config import load_config  # noqa: E402
+from kezek.fields import build_field, fake_scores, load_scores  # noqa: E402
+from kezek.scenarios import run_pair  # noqa: E402
+from kezek.sim import sweep_time  # noqa: E402
+
+OUT = ROOT / "outputs"
+THUMBS = OUT / "thumbs"
+N = 12
+TILE = 48  # px per cell in the mosaic (12 x 48 = 576 px per panel)
+PANEL_PX = 470  # on-screen size: both panels and counters fit on a 1920 x 1080 projector
+
+SCENARIOS = {"Normal": "normal", "Ground link lost": "link_lost", "Drone 2 lost": "drone_lost"}
+PANEL_TITLES = {
+    "Row sweep": "Baseline: row-by-row sweep",
+    "Kezek": "Kezek: AI priority order",
+    "Central-only": "Central-only (link lost)",
+    "Hybrid": "Kezek hybrid (link lost)",
+}
+
+st.set_page_config(page_title="Kezek", layout="wide")
+
+
+# ------------------------------------------------------------------ data
+@st.cache_resource
+def get_cfg() -> dict:
+    return load_config()
+
+
+@st.cache_resource
+def get_raw_config() -> dict:
+    return yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
+
+
+@st.cache_resource
+def get_scores():
+    """(dataframe, is_fake). Real file if it exists, otherwise clearly labelled fake scores."""
+    path = OUT / "scores.csv"
+    if path.exists():
+        df = load_scores(path)
+        return df, bool(df["image_id"].astype(str).str.startswith("FAKE").any())
+    return fake_scores(), True
+
+
+@st.cache_resource
+def get_templates() -> dict:
+    return yaml.safe_load((ROOT / "app" / "templates.yaml").read_text(encoding="utf-8"))
+
+
+@st.cache_resource
+def get_field(seed: int):
+    """Same field as E1 for the same seed (T1's build_field)."""
+    df, _ = get_scores()
+    return build_field(df, seed, N)
+
+
+def thumb(image_id: str, size: int = TILE) -> np.ndarray:
+    """Thumbnail from T2's outputs/thumbs/, or a neutral grey tile if it is missing.
+
+    The placeholder is never coloured by the true label: that would show the answer.
+    """
+    path = THUMBS / f"{image_id}.png"
+    if path.exists():
+        img = Image.open(path).convert("RGB").resize((size, size))
+        return np.asarray(img, dtype=np.float32) / 255.0
+    return np.full((size, size, 3), 0.80, dtype=np.float32)
+
+
+@st.cache_resource
+def get_mosaic(seed: int) -> tuple[np.ndarray, int]:
+    """12 x 12 mosaic of thumbnails, and how many real thumbnails were found."""
+    field = get_field(seed)
+    mosaic = np.zeros((N * TILE, N * TILE, 3), dtype=np.float32)
+    found = 0
+    for (r, c), image_id in field.image_ids.items():
+        found += (THUMBS / f"{image_id}.png").exists()
+        mosaic[r * TILE:(r + 1) * TILE, c * TILE:(c + 1) * TILE] = thumb(image_id)
+    return mosaic, found
+
+
+def score_grid(field) -> np.ndarray:
+    return np.array([[field.scores["model"][(r, c)] for c in range(N)] for r in range(N)])
+
+
+def cell_name(cell) -> str:
+    """Language-neutral cell name: rows A-L, columns 1-12, e.g. C8."""
+    return f"{chr(ord('A') + cell[0])}{cell[1] + 1}"
+
+
+def latest(pattern: str):
+    """(path, is_fake): newest real file matching pattern, else the newest fake one.
+
+    Sensitivity runs (_set-...) are never shown.
+    """
+    files = sorted(OUT.glob(pattern), key=lambda p: p.stat().st_mtime, reverse=True)
+    files = [p for p in files if "_set-" not in p.name]
+    real = [p for p in files if "FAKE" not in p.name]
+    if real:
+        return real[0], False
+    return (files[0], True) if files else (None, False)
+
+
+# ------------------------------------------------------------------ drawing
+# Frames are drawn with Pillow: the background (thumbnails + score overlay + grid) is built
+# once per field, then each frame only adds markers and drones. About 100x faster than
+# matplotlib, so the animation stays smooth on a laptop.
+GREEN, ORANGE, DRONE, LOST, RED = (0, 255, 127), (255, 140, 0), (0, 191, 255), (128, 128, 128), (198, 40, 40)
+
+
+def _font(size):
     try:
-        df = pd.read_csv('outputs/scores.csv')
-        test_df = df[df['split'] == 'test'].sample(n=144, random_state=seed)
-        scores = test_df['score_model'].values.reshape(grid_size, grid_size)
-        stressed = test_df['label'].values.astype(bool).reshape(grid_size, grid_size)
-    except Exception:
-        stressed = np.zeros((grid_size, grid_size), dtype=bool)
-        for _ in range(4):
-            cr, cc = rng.integers(1, 11, size=2)
-            stressed[max(0, cr-1):min(12, cr+2), max(0, cc-1):min(12, cc+2)] = rng.random((min(12, cr+2)-max(0, cr-1), min(12, cc+2)-max(0, cc-1))) > 0.35
-        scores = np.where(stressed, rng.uniform(0.65, 0.98, (12, 12)), rng.uniform(0.05, 0.45, (12, 12)))
-    
-    mosaic = np.zeros((grid_size, grid_size, 3))
-    for r in range(grid_size):
-        for c in range(grid_size):
-            if stressed[r, c]:
-                mosaic[r, c] = [0.65 + rng.uniform(-0.1, 0.1), 0.55 + rng.uniform(-0.1, 0.1), 0.25]
-            else:
-                mosaic[r, c] = [0.22 + rng.uniform(-0.05, 0.05), 0.55 + rng.uniform(-0.1, 0.1), 0.22]
-    return mosaic, scores, stressed
+        return ImageFont.load_default(size=size)
+    except TypeError:  # Pillow < 10.1
+        return ImageFont.load_default()
 
-# --- Временный симулятор для UI ---
-def simulate_mock_traces(scores, stressed, scenario, kill_drone_2):
-    n = 12
-    all_cells = [(r, c) for r in range(n) for c in range(n)]
-    
-    sweep_order = []
-    for r in range(n):
-        cols = range(n) if r % 2 == 0 else range(n - 1, -1, -1)
-        for c in cols:
-            sweep_order.append((r, c))
-            
-    priority_order = sorted(all_cells, key=lambda x: scores[x[0], x[1]], reverse=True)
-    
-    def build_trace(order_list, is_kezek=False):
-        drones = [{'id': 0, 'pos': (0, 0), 'alive': True},
-                  {'id': 1, 'pos': (0, 0), 'alive': True},
-                  {'id': 2, 'pos': (0, 0), 'alive': True}]
-        verified = set()
-        trace = []
-        queue = list(order_list)
-        total_steps = len(order_list) // 2 + 15
-        
-        for step in range(total_steps):
-            link_down = (scenario == 'Ground link lost at 40%') and (step >= int(total_steps * 0.4))
-            if (scenario == 'Drone 2 lost' or kill_drone_2) and step >= int(total_steps * 0.35):
-                drones[2]['alive'] = False
-                
-            for d in drones:
-                if not d['alive'] or not queue:
-                    continue
-                if link_down and not is_kezek:
-                    continue
-                target = queue.pop(0)
-                d['pos'] = target
-                verified.add(target)
-                
-            found_stressed = sum(1 for (r, c) in verified if stressed[r, c])
-            trace.append({
-                'drones': [dict(d) for d in drones],
-                'verified': set(verified),
-                'found': found_stressed,
-                'link_down': link_down
-            })
-            if len(verified) == len(all_cells):
-                break
-        return trace
 
-    return build_trace(sweep_order, False), build_trace(priority_order, True)
-
-def draw_frame(mosaic, scores, stressed, frame_data, show_heatmap, title):
-    fig, ax = plt.subplots(figsize=(5, 5))
-    ax.imshow(mosaic, extent=[0, 12, 12, 0])
+@st.cache_resource
+def get_background(seed: int, show_heatmap: bool) -> Image.Image:
+    field = get_field(seed)
+    mosaic, _ = get_mosaic(seed)
+    img = mosaic.copy()
     if show_heatmap:
-        ax.imshow(scores, cmap='Reds', alpha=0.45, vmin=0, vmax=1, extent=[0, 12, 12, 0])
-    ax.set_xticks(range(13))
-    ax.set_yticks(range(13))
-    ax.grid(color='white', linewidth=0.5, alpha=0.5)
-    ax.tick_params(left=False, bottom=False, labelleft=False, labelbottom=False)
-    
-    for (r, c) in frame_data['verified']:
-        if stressed[r, c]:
-            circle = patches.Circle((c + 0.5, r + 0.5), 0.35, fill=False, edgecolor='#FF8C00', linewidth=2.5)
-            ax.add_patch(circle)
+        heat = matplotlib.colormaps["Reds"](score_grid(field))[..., :3].astype(np.float32)
+        heat = np.kron(heat, np.ones((TILE, TILE, 1), dtype=np.float32))
+        img = 0.55 * img + 0.45 * heat
+    bg = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8))
+    d = ImageDraw.Draw(bg)
+    for k in range(N + 1):
+        d.line([(k * TILE, 0), (k * TILE, N * TILE)], fill=(255, 255, 255), width=1)
+        d.line([(0, k * TILE), (N * TILE, k * TILE)], fill=(255, 255, 255), width=1)
+    return bg
+
+
+def draw_frame(seed, show_heatmap, field, res, t) -> Image.Image:
+    t = min(t, res.t_end)
+    img = get_background(seed, show_heatmap).copy()
+    d = ImageDraw.Draw(img)
+    h = TILE // 2
+    for (r, c) in res.verified_until(t):
+        cx, cy = c * TILE + h, r * TILE + h
+        if field.stressed[(r, c)]:
+            rad = int(TILE * 0.36)
+            d.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=ORANGE, width=4)
         else:
-            ax.plot(c + 0.5, r + 0.5, marker='o', markersize=4, color='#00FF7F')
-            
-    for d in frame_data['drones']:
-        r, c = d['pos']
-        color = '#808080' if not d['alive'] else '#00BFFF'
-        ax.plot(c + 0.5, r + 0.5, marker='^', markersize=11, color=color, markeredgecolor='black')
-        ax.text(c + 0.5, r + 0.5, str(d['id'] + 1), color='white', fontsize=7, ha='center', va='center', fontweight='bold')
-        
-    ax.set_title(title, fontsize=11, fontweight='bold')
-    plt.tight_layout()
-    return fig
+            d.ellipse([cx - 5, cy - 5, cx + 5, cy + 5], fill=GREEN)
+    font = _font(14)
+    for did, (r, c), alive in res.trace[t]:
+        cx, cy = c * TILE + h, r * TILE + h
+        tri = [(cx, cy - 18), (cx - 16, cy + 13), (cx + 16, cy + 13)]
+        d.polygon(tri, fill=DRONE if alive else LOST, outline=(0, 0, 0))
+        d.text((cx, cy + 3), str(did), fill=(255, 255, 255), font=font, anchor="mm")
+    if not res.link_up[t]:
+        w = N * TILE
+        d.rectangle([w * 0.2, 6, w * 0.8, 40], fill=RED)
+        d.text((w / 2, 23), "GROUND LINK LOST", fill=(255, 255, 255), font=_font(20), anchor="mm")
+    return img
 
-# ==================== ВКЛАДКА 1: MISSION ====================
+
+# ------------------------------------------------------------------ page
+cfg = get_cfg()
+df_scores, FAKE = get_scores()
+
+st.title("Kezek: which plot to check first")
+if FAKE:
+    st.warning("Running on FAKE scores (outputs/scores.csv not found or is synthetic). "
+               "Numbers on this screen are for testing only and must not be used in the deck.")
+
+mission, results, report, cost = st.tabs(["Mission", "Results", "Cooperative report", "Cost"])
+
+# ==================== TAB 1: MISSION ====================
 with mission:
-    ctrl1, ctrl2, ctrl3, ctrl4, ctrl5 = st.columns([1, 2, 1.5, 1.2, 1.2])
-    with ctrl1:
-        seed = st.number_input("Field Seed", min_value=0, max_value=99, value=42, step=1)
-    with ctrl2:
-        scenario = st.selectbox("Scenario", ["Normal", "Ground link lost at 40%", "Drone 2 lost"])
-    with ctrl3:
-        show_heatmap = st.toggle("Show AI Score Overlay", value=True)
-        pause_at_25 = st.toggle("Auto-pause at 25% mission", value=True)
-    with ctrl4:
-        speed = st.slider("Anim Delay (s)", 0.01, 0.20, 0.04, step=0.01)
-    with ctrl5:
-        st.write("")
-        run_btn = st.button("▶ Run Both", type="primary", use_container_width=True)
-        kill_btn = st.checkbox("Kill Drone 2", value=False)
+    c1, c2, c3, c4, c5 = st.columns([1, 2, 1.6, 1.2, 1.3])
+    with c1:
+        seed = int(st.number_input("Field seed", min_value=0, max_value=99, value=0, step=1))
+    with c2:
+        scen_label = st.selectbox("Scenario", list(SCENARIOS))
+        scenario = SCENARIOS[scen_label]
+        loss_share = None
+        if scenario == "drone_lost":
+            loss_share = st.slider("Drone 2 lost at (% of a full sweep)", 5, 90,
+                                   int(cfg["event_at_share"] * 100), step=5)
+    with c3:
+        show_heatmap = st.toggle("Show AI score overlay", value=True)
+        pause_at_25 = st.toggle(f"Pause at {cfg['d_cutoff']:.0%} of a full sweep", value=True)
+    with c4:
+        speed = st.slider("Animation delay (s)", 0.0, 0.20, 0.03, step=0.01)
+    with c5:
+        run_btn = st.button("▶ Run both", type="primary", use_container_width=True)
+        cont_btn = st.button("⏩ Continue", use_container_width=True)
 
-    mosaic, scores, stressed = get_field_data(seed)
-    total_stressed = int(stressed.sum())
-    
+    field = get_field(seed)
+    _, n_thumbs = get_mosaic(seed)
+    key = (seed, scenario, loss_share)
+
+    state = st.session_state.get("run")
+    if state is None or state["key"] != key:
+        tick = None
+        if loss_share is not None:
+            tick = max(1, round(loss_share / 100 * sweep_time(field.stressed, cfg)))
+        state = {"key": key, "pair": run_pair(field, scenario, cfg, tick=tick), "t": 0}
+        st.session_state["run"] = state
+    pair = state["pair"]
+    ts = pair["t_sweep"]
+    left, right = pair["left"]["result"], pair["right"]["result"]
+    t_last = max(left.t_end, right.t_end)
+    t_pause = round(cfg["d_cutoff"] * ts)
+
     left_col, right_col = st.columns(2)
     with left_col:
-        sweep_metric = st.empty()
-        sweep_slot = st.empty()
+        left_metric = st.empty()
+        left_slot = st.empty()
     with right_col:
-        kezek_metric = st.empty()
-        kezek_slot = st.empty()
-        
+        right_metric = st.empty()
+        right_slot = st.empty()
     banner_slot = st.empty()
+    info_slot = st.empty()
+    log_slot = st.empty()
+
+    def render(t):
+        pct = 100 * t / ts
+        for side, metric, slot in (("left", left_metric, left_slot), ("right", right_metric, right_slot)):
+            res = pair[side]["result"]
+            title = PANEL_TITLES.get(pair[side]["title"], pair[side]["title"])
+            metric.metric(f"{title} · mission {pct:.0f}%",
+                          f"{res.found_at(t)} / {res.total_stressed} stressed found")
+            slot.image(draw_frame(seed, show_heatmap, field, res, t), width=PANEL_PX)
+        if not right.link_up[min(t, right.t_end)]:
+            banner_slot.error("GROUND LINK LOST: central-only drones hold after their current cell. "
+                              "Hybrid drones keep sharing claims among themselves.")
+        else:
+            banner_slot.empty()
+        events = sorted({(e["tick"], f"{pair[s]['title']}: {e['text']}")
+                         for s in ("left", "right") for e in pair[s]["result"].events_until(t)
+                         if e["kind"] != "stalled"})
+        log_slot.markdown("**Event log**\n\n" + "\n".join(
+            f"- `{100 * tk / ts:3.0f}%` {txt}" for tk, txt in events) if events else "")
+
+    def animate(start, stop):
+        step = max(1, t_last // 120)
+        for t in list(range(start, stop, step)) + [stop]:
+            render(t)
+            if speed:
+                time.sleep(speed)
+        state["t"] = stop
 
     if run_btn:
-        trace_sweep, trace_kezek = simulate_mock_traces(scores, stressed, scenario, kill_btn)
-        max_len = max(len(trace_sweep), len(trace_kezek))
-        stop_step = int(max_len * 0.25) if pause_at_25 else max_len
-        
-        for t in range(stop_step):
-            f_s = trace_sweep[min(t, len(trace_sweep) - 1)]
-            f_k = trace_kezek[min(t, len(trace_kezek) - 1)]
-            mission_pct = int(((t + 1) / max_len) * 100)
-            
-            if f_k['link_down']:
-                banner_slot.error("🚨 GROUND LINK LOST — Central-only drones holding | Kezek hybrid drones continuing autonomously")
-            else:
-                banner_slot.empty()
-                
-            sweep_metric.metric(f"Row Sweep (Mission: {mission_pct}%)", f"{f_s['found']} / {total_stressed} stressed found")
-            kezek_metric.metric(f"Kezek AI Priority (Mission: {mission_pct}%)", f"{f_k['found']} / {total_stressed} stressed found")
-            
-            fig_s = draw_frame(mosaic, scores, stressed, f_s, show_heatmap, "Baseline: Row-by-Row Sweep")
-            fig_k = draw_frame(mosaic, scores, stressed, f_k, show_heatmap, "Kezek: AI Priority Order")
-            
-            sweep_slot.pyplot(fig_s)
-            kezek_slot.pyplot(fig_k)
-            plt.close(fig_s)
-            plt.close(fig_k)
-            time.sleep(speed)
-            
-        if pause_at_25:
-            st.info(f"⏸ Paused at 25% of mission time for demo comparison!")
+        animate(0, t_pause if pause_at_25 else t_last)
+    elif cont_btn:
+        animate(state["t"], t_last)
     else:
-        init_frame = {'drones': [{'id': i, 'pos': (0, 0), 'alive': True} for i in range(3)], 'verified': set(), 'found': 0, 'link_down': False}
-        sweep_metric.metric("Row Sweep (Ready)", f"0 / {total_stressed} stressed cells")
-        kezek_metric.metric("Kezek AI Priority (Ready)", f"0 / {total_stressed} stressed cells")
-        
-        fig_s = draw_frame(mosaic, scores, stressed, init_frame, show_heatmap, "Baseline: Row-by-Row Sweep")
-        fig_k = draw_frame(mosaic, scores, stressed, init_frame, show_heatmap, "Kezek: AI Priority Order")
-        sweep_slot.pyplot(fig_s)
-        kezek_slot.pyplot(fig_k)
-        plt.close(fig_s)
-        plt.close(fig_k)
+        render(state["t"])
 
-# ==================== ВКЛАДКА 2: RESULTS ====================
+    if pause_at_25 and state["t"] == t_pause and t_pause > 0:
+        info_slot.info(
+            f"⏸ Paused at {cfg['d_cutoff']:.0%} of a full sweep: "
+            f"{pair['left']['title']} found {left.found_at(t_pause)}/{left.total_stressed}, "
+            f"{pair['right']['title']} found {right.found_at(t_pause)}/{right.total_stressed}. "
+            "Press Continue.")
+    if n_thumbs < N * N:
+        st.caption(f"{n_thumbs} of {N * N} thumbnails found in outputs/thumbs/. "
+                   "Grey squares are placeholders until T2's thumbnails are copied in.")
+
+# ==================== TAB 2: RESULTS ====================
 with results:
-    st.header("📊 Results & Model Performance (20 Held-Out Fields)")
-    st.markdown("Сравнение эффективности модели машинного обучения против базового NDVI-порога и стандартного обхода на 20 тестовых полях.")
-    
-    col_r1, col_r2 = st.columns(2)
-    with col_r1:
-        st.subheader("Experiment E2: Model Metrics")
-        metrics_df = pd.DataFrame({
-            "Metric": ["ROC-AUC Score", "Top-20% Recall Share"],
-            "NDVI Baseline": [0.68, 0.42],
-            "Kezek ML Model": [0.89, 0.81]
-        })
-        st.dataframe(metrics_df, use_container_width=True)
-        st.caption("Commit hash: `a3f910b` | Seed: `42`")
-    with col_r2:
-        st.subheader("Discovery Curve Summary (E1)")
-        st.info("На графике E1 модель Kezek стабильно опережает линейный обход: на отметке 25% миссии верифицировано в среднем 78% стрессовых участков против 31% у классического метода.")
+    st.header("Results over held-out fields")
+    st.caption("Every number here is read from the experiment files in outputs/. "
+               "Nothing is typed in by hand.")
 
-# ==================== ВКЛАДКА 3: COOPERATIVE REPORT ====================
-with report:
-    st.header("📋 Cooperative Action Report")
-    lang = st.radio("Language / Тил", ["Кыргызча", "Русский"], horizontal=True)
-    
-    st.markdown("---")
-    st.subheader("Топ-5 участков для первоочередной проверки дроном:")
-    
-    if lang == "Русский":
-        recommendations = [
-            ("Участок #42 (Ряд 3, Столбец 8)", "Возможна сухая зона (Drydown). Проверьте полив и осмотрите посев на месте."),
-            ("Участок #15 (Ряд 1, Столбец 3)", "Обнаружено скопление сорняков (Weed cluster). Рекомендуется точечная обработка."),
-            ("Участок #89 (Ряд 7, Столбец 5)", "Дефицит питательных веществ (Nutrient deficiency)."),
-            ("Участок #104 (Ряд 8, Столбец 8)", "Стоячая вода / переувлажнение (Water logging)."),
-            ("Участок #12 (Ряд 1, Столбец 0)", "Потенциальная зона стресса. Требуется агрономический осмотр.")
-        ]
-        footer_text = "⚠️ Проверьте на месте. Это подсказка, а не диагноз."
+    def source_note(path, fake):
+        st.caption(f"Source: `{path.name}`" + ("  ·  ⚠️ FAKE scores, not for the deck" if fake else ""))
+
+    st.subheader("E1: discovery curves (row sweep vs NDVI order vs Kezek)")
+    png, fake = latest("e1_*seeds*.png")
+    if png:
+        st.image(str(png), width=900)
+        source_note(png, fake)
+        csv = png.with_suffix(".csv")
+        if csv.exists():
+            e1 = pd.read_csv(csv)
+            table = (e1.groupby("order")["d25"].median() * 100).round(1).rename(
+                f"Median D{int(cfg['d_cutoff'] * 100)} (%)").to_frame()
+            st.dataframe(table, use_container_width=True)
     else:
-        recommendations = [
-            ("Участок #42 (Ряд 3, Столбец 8)", "Кургак аймак болушу мүмкүн. Сугатты текшерип, жеринен карап чыгыңыз."),
-            ("Участок #15 (Ряд 1, Столбец 3)", "Чөп баскан аймак (Weed cluster). Локалдык обработка сунушталат."),
-            ("Участок #89 (Ряд 7, Столбец 5)", "Азык заттардын жетишсиздиги (Nutrient deficiency)."),
-            ("Участок #104 (Ряд 8, Столбец 8)", "Суу топтолгон аймак (Water logging)."),
-            ("Участок #12 (Ряд 1, Столбец 0)", "Күмөндүү аймак. Агрономдун текшерүүсү талап кылынат.")
-        ]
-        footer_text = "⚠️ Жеринен текшериңиз. Бул диагноз эмес, кеңеш гана."
+        st.info("No E1 results yet. T1 runs: `python scripts/run_e1.py`")
 
-    for title, desc in recommendations:
-        with st.expander(f"📍 {title}"):
-            cols = st.columns([1, 3])
-            with cols[0]:
-                st.image("https://via.placeholder.com/128x128.png?text=Field+Crop", width=100)
-            with cols[1]:
-                st.write(f"**Рекомендация:** {desc}")
-                st.write(f"**Приоритетный коэффициент AI:** 0.89")
-                
-    st.markdown(f"<br><div style='padding: 10px; background-color: #FFF3CD; border-left: 5px solid #FFEEBA; color: #856404; font-weight: bold;'>{footer_text}</div>", unsafe_allow_html=True)
+    st.subheader("E2: model vs NDVI on held-out test fields")
+    e2, fake = latest("e2_*.csv")
+    if e2:
+        st.dataframe(pd.read_csv(e2), use_container_width=True)
+        source_note(e2, fake)
+    else:
+        st.info("No E2 table yet. T2 writes `outputs/e2_<commit>.csv` (AUC and top-20% recall).")
 
-# ==================== ВКЛАДКА 4: COST ====================
+    st.subheader("E3: link loss and drone loss")
+    png, fake = latest("e3_*seeds*.png")
+    if png:
+        st.image(str(png), width=900)
+        source_note(png, fake)
+    else:
+        st.info("No E3 results yet. T1 runs: `python scripts/run_e3.py`")
+
+# ==================== TAB 3: COOPERATIVE REPORT ====================
+with report:
+    tpl = get_templates()
+    lang_label = st.radio("Тил / Язык", ["Кыргызча", "Русский"], horizontal=True)
+    lang = "ky" if lang_label == "Кыргызча" else "ru"
+    st.markdown("<style>.kz-big{font-size:1.35rem;line-height:1.5}</style>", unsafe_allow_html=True)
+    st.header(tpl["title"][lang])
+    st.caption(f"Field seed {seed} (from the Mission tab) · top 5 cells by model score")
+
+    field = get_field(seed)
+    top5 = sorted(field.scores["model"].items(), key=lambda kv: (-kv[1], kv[0]))[:5]
+    bands = tpl["bands"]
+    for cell, s in top5:
+        kind = ("likely_stress" if s >= bands["likely_stress"]
+                else "uncertain" if s >= bands["uncertain"] else "no_problem")
+        text = tpl["messages"][kind][lang].format(cell=cell_name(cell))
+        col_img, col_txt = st.columns([1, 4])
+        with col_img:
+            st.image(thumb(field.image_ids[cell], 128), width=110)
+        with col_txt:
+            st.markdown(f"<div class='kz-big'><b>{tpl['labels']['cell'][lang]} {cell_name(cell)}</b> · "
+                        f"{tpl['labels']['score'][lang]}: {s:.2f}<br>{text}</div>",
+                        unsafe_allow_html=True)
+        st.divider()
+    st.markdown(f"<div class='kz-big' style='padding:12px;background:#FFF3CD;border-left:6px solid #E0A800;"
+                f"color:#5c4400;font-weight:bold'>⚠️ {tpl['footer'][lang]}</div>", unsafe_allow_html=True)
+
+# ==================== TAB 4: COST ====================
 with cost:
-    st.header("💰 Business Case & Cooperative Cost Calculator")
-    st.markdown("Расчет экономики для фермерских кооперативов на основе данных FAO и ценового якоря Agrodrone.kg.")
-    
-    col_c1, col_c2 = st.columns(2)
-    with col_c1:
-        coop_ha = st.slider("Площадь кооператива (га)", 10, 500, 50, step=10)
-        inspections = st.slider("Инспекций за сезон", 1, 10, 4, step=1)
-        software_fee = st.slider("Программная комиссия Kezek ($/га за сезон)", 1.0, 10.0, 3.5, step=0.5)
-    with col_c2:
-        st.subheader("Сводка затрат")
-        total_cost = coop_ha * software_fee
-        st.metric("Общие затраты кооператива на ПО", f"${total_cost:.2f}")
-        st.markdown("""
-        * **Базовый ценовой якорь (Agrodrone.kg):** 1,200 KGS (~$15) за гектар только за *опрыскивание* (Cited, FAO AgriTech Observatory).
-        * **Преимущество Kezek:** Кооператив использует уже имеющиеся дроны, а ПО автоматически распределяет задачи поочередно.
-        * **Теги источников:** 
-          * *Средний размер фермы:* ~2.7 га (Cited, FAO Family Farming Knowledge Platform).
-          * *Стоимость дрона (BOM):* $610–$880 по оценке комплектующих.
-        """)
+    st.header("Business case: cost per hectare per season")
+    raw = get_raw_config().get("cost", {})
+
+    def tagged_slider(key, label, lo, hi, step):
+        e = raw[key]
+        v = st.slider(label, lo, hi, e["value"], step=step)
+        st.caption(f"Tag: **{e['tag']}** · {e['note']}")
+        return v
+
+    col_a, col_b = st.columns(2)
+    with col_a:
+        hectares = tagged_slider("hectares", "Hectares per cooperative", 5, 500, 5)
+        inspections = tagged_slider("inspections_per_season", "Inspections per season", 1, 12, 1)
+        op_cost = tagged_slider("operator_cost_kgs_per_ha",
+                                "Operator cost per hectare per inspection (KGS)", 0, 1500, 25)
+        fee = tagged_slider("kezek_fee_kgs_per_ha_season",
+                            "Kezek software fee per hectare per season (KGS)", 0, 1000, 10)
+    with col_b:
+        per_ha = inspections * op_cost + fee
+        st.metric("Cooperative cost per hectare per season", f"{per_ha:,.0f} KGS")
+        st.metric("Whole cooperative per season", f"{per_ha * hectares:,.0f} KGS")
+        anchor = raw["agrodrone_spraying_kgs_per_ha"]
+        st.markdown(f"**Price anchor:** Agrodrone.kg charges {anchor['value']:,} KGS/ha for *spraying only* "
+                    f"(tag: **{anchor['tag']}**, {anchor['note']}). It lists no inspection service.")
+        st.caption("Formula: inspections × operator cost + Kezek fee. "
+                   "Every input is an assumption until the interviews replace it.")
