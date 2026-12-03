@@ -37,12 +37,8 @@ def live_status():
 def render():
     K.style()
     hw = K.hw_cfg()
-    K.eyebrow("Hardware link")
-    st.markdown("## Two ESP32 boards: a real radio heartbeat inside the simulation")
-    K.lede("The drone board stands in for Drone 2's radio and sends a heartbeat five times a second over "
-           "ESP-NOW. Unplug it and the app declares Drone 2 lost, exactly as the simulator would. "
-           "Press BOOT on the ground board and the ground link is cut. These boards are a stand-in for "
-           "the radio only; real drones need flight hardware (see below).")
+    K.header("Hardware link", "Two ESP32 boards put a real radio heartbeat inside the simulation. "
+             "Unplug the drone board and Drone 2 is lost; press BOOT and the ground link is cut.")
 
     mode = st.radio("Mode", MODES, horizontal=True, key="hw_mode")
     link = K.get_link()
@@ -60,11 +56,11 @@ def render():
         hid = int(hw["hardware_drone_id"])
         st.caption("Test the whole path without boards. These buttons do what the real boards do.")
         b1, b2, b3 = st.columns(3)
-        if b1.button(f"Unplug drone board {hid}", width="stretch", icon=":material/power_off:"):
+        if b1.button(f"Unplug drone board {hid}", width="stretch"):
             v.unplug(hid)
-        if b2.button(f"Plug drone board {hid} back in", width="stretch", icon=":material/power:"):
+        if b2.button(f"Plug drone board {hid} back in", width="stretch"):
             v.plug(hid)
-        if b3.button("Press BOOT (cut / restore link)", width="stretch", icon=":material/link_off:"):
+        if b3.button("Press BOOT (cut / restore link)", width="stretch"):
             v.press_boot()
     else:
         ports = list_ports()

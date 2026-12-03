@@ -108,20 +108,22 @@ def build_figure(field, res, mode: str, t_now: int, t_sweep: int) -> go.Figure:
                     frames=[go.Frame(data=traces(t), name=str(t)) for t in ticks])
     fig.update_layout(
         height=640, margin=dict(l=0, r=0, t=30, b=0), showlegend=True,
-        legend=dict(orientation="h", y=1.04, x=0.0, bgcolor="rgba(255,255,255,0.7)"),
+        legend=dict(orientation="h", y=1.04, x=0.0, bgcolor="rgba(0,0,0,0)", font=dict(size=12, color=K.C["muted"])),
         paper_bgcolor=K.C["paper"],
         scene=dict(xaxis=dict(visible=False), yaxis=dict(visible=False), zaxis=dict(visible=False),
                    aspectmode="manual", aspectratio=dict(x=1.25, y=1.25, z=0.3),
                    camera=dict(eye=dict(x=0.75, y=-1.05, z=0.62), center=dict(x=0, y=0, z=-0.12))),
         updatemenus=[dict(type="buttons", direction="left", x=0.0, y=0.02, xanchor="left", yanchor="bottom",
-                          showactive=False,
+                          showactive=False, bgcolor=K.C["paper"], bordercolor=K.C["ink"], borderwidth=1,
+                          font=dict(color=K.C["ink"], size=12), pad=dict(l=4, r=4, t=4, b=4),
                           buttons=[dict(label="Play", method="animate",
                                         args=[None, dict(frame=dict(duration=120, redraw=True),
                                                          fromcurrent=True, transition=dict(duration=0))]),
                                    dict(label="Pause", method="animate",
                                         args=[[None], dict(frame=dict(duration=0, redraw=False),
                                                            mode="immediate")])])],
-        sliders=[dict(x=0.16, y=0.02, len=0.82, yanchor="bottom",
+        sliders=[dict(x=0.16, y=0.02, len=0.82, yanchor="bottom", bgcolor=K.C["panel"], bordercolor=K.C["line"],
+                      activebgcolor=K.C["ink"], tickcolor=K.C["line"], font=dict(color=K.C["muted"], size=11),
                       active=min(range(len(ticks)), key=lambda i: abs(ticks[i] - t_now)),
                       currentvalue=dict(prefix="Mission ", suffix="", font=dict(size=13)), pad=dict(t=0, b=0), steps=[dict(method="animate", label=f"{100 * t / t_sweep:.0f}%",
                                                  args=[[str(t)], dict(mode="immediate",
@@ -141,11 +143,8 @@ def render():
     seed = st.session_state.get("seed", K.DEMO_SEED)
     field = K.get_field(seed)
 
-    K.eyebrow("Digital twin")
-    st.markdown("## A live 3D copy of the field, the drones and their radio links")
-    K.lede("Every plot carries its photo, its AI score and what the drones have confirmed. "
-           "The twin shows who talks to whom: blue lines are the ground link, dotted green lines are "
-           "drones sharing claims with each other. Press Play, or drag the time slider.")
+    K.header("Digital twin", "The field, the drones and their radio links, live. Blue lines are the "
+             "ground link; dotted green lines are drones sharing claims. Press Play or drag the slider.")
 
     c1, c2 = st.columns([1.4, 1])
     with c1:
@@ -173,7 +172,7 @@ def render():
         found = sum(1 for s in status.values() if s == "stress")
         checked = sum(1 for s in status.values() if s != "open")
         a, b, c = st.columns(3)
-        a.metric("Plots checked", f"{checked}/144")
+        a.metric("Plots checked (of 144)", f"{checked}")
         b.metric("Stress found", f"{found}/{res.total_stressed}")
         c.metric("Ground link", "up" if res.link_up[t] else "LOST")
 

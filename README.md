@@ -33,11 +33,12 @@ folder, `e2_*.csv`, `e2_report_*.md` and `timing.txt`. They are never committed 
 
 | Page | What it shows |
 |---|---|
-| Overview | The problem, the three measured numbers, how it works |
+| Overview | A full-screen picture of the drone; **See it in action** opens Mission control and starts the demo. Below: the three measured numbers, how it works |
 | Mission control | Row sweep vs Kezek on the same field; ground-link loss; drone loss |
-| Digital twin (3D) | The field, drones, ground station and radio links in 3D, with a plot inspector |
+| Digital twin | The field, drones, ground station and radio links in 3D, with a plot inspector |
+| The drone | An interactive 3D model of a Kezek drone, the parts it carries, and how it would connect |
 | Farmer dashboard | The cooperative's view: map, to-do list, problem types, printable report (Russian / English) |
-| Evidence (E1-E3) | The experiments, read from `outputs/` |
+| Evidence | E1-E3, read from `outputs/` |
 | The AI model | Features, training, ROC curve, score histogram, speed |
 | Hardware link | Two ESP32 boards: a real radio heartbeat inside the simulation |
 | Business case | Cost calculator, competitors, scale scenario, roadmap |
@@ -50,7 +51,8 @@ folder, `e2_*.csv`, `e2_report_*.md` and `timing.txt`. They are never committed 
 | `kezek/sim.py`, `planners.py`, `metrics.py`, `fields.py`, `scenarios.py` | T1 | Simulator, planners, D25, field builder, demo scenarios |
 | `kezek/data.py`, `features.py`, `model.py`, `build.py` | T2 | Dataset reader, 15 features, model and metrics |
 | `kezek/hardware.py`, `firmware/` | T1 | ESP32 protocol, serial bridge, Arduino sketches |
-| `app/` | T3 | Streamlit app (`app.py` + `views/` + `common.py`), texts in `templates.yaml` |
+| `app/` | T3 | Streamlit app (`app.py` + `views/` + `common.py`), texts in `templates.yaml`; `assets/` (hero picture, 3D drone model, bundled three.js), `static/` (Golos Text font) |
+| `tools/hero/` | T3 | How the hero picture was made (a 3D render plus a painted background; no photos) |
 | `scripts/` | T1, T2 | `run_e1.py`, `run_e3.py`, `run_demo.py`, `make_scores.py`, `time_model.py`, ... |
 | `config.yaml` | all | Every assumption, tagged measured / cited / assumption |
 | `docs/` | all | Guides: start with `docs/GUIDE.md` |

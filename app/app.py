@@ -23,27 +23,29 @@ if "app" in sys.modules and not hasattr(sys.modules["app"], "__path__"):
 import streamlit as st  # noqa: E402
 
 from app import common as K  # noqa: E402
-from app.views import business, evidence, farm, hardware, limits, mission, model, overview, twin  # noqa: E402
+from app.views import (business, drone, evidence, farm, hardware, limits, mission, model,  # noqa: E402
+                       overview, twin)
 
-st.set_page_config(page_title="Kezek · which plot to check first", page_icon=":material/agriculture:",
-                   layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="Kezek · which plot to check first", page_icon=":material/flight:",
+                   layout="wide", initial_sidebar_state="auto")
 
 PAGES = {
-    "Overview": st.Page(overview.render, title="Overview", icon=":material/home:", url_path="overview", default=True),
-    "Mission control": st.Page(mission.render, title="Mission control", icon=":material/flight:", url_path="mission"),
-    "Digital twin": st.Page(twin.render, title="Digital twin (3D)", icon=":material/view_in_ar:", url_path="twin"),
-    "Farmer dashboard": st.Page(farm.render, title="Farmer dashboard", icon=":material/grass:", url_path="farm"),
-    "Evidence": st.Page(evidence.render, title="Evidence (E1-E3)", icon=":material/insights:", url_path="evidence"),
-    "AI model": st.Page(model.render, title="The AI model", icon=":material/neurology:", url_path="model"),
-    "Hardware": st.Page(hardware.render, title="Hardware link", icon=":material/settings_input_antenna:",
-                        url_path="hardware"),
-    "Business": st.Page(business.render, title="Business case", icon=":material/payments:", url_path="business"),
-    "Limits": st.Page(limits.render, title="Limits and sources", icon=":material/fact_check:", url_path="limits"),
+    "Overview": st.Page(overview.render, title="Overview", url_path="overview", default=True),
+    "Mission control": st.Page(mission.render, title="Mission control", url_path="mission"),
+    "Digital twin": st.Page(twin.render, title="Digital twin", url_path="twin"),
+    "The drone": st.Page(drone.render, title="The drone", url_path="drone"),
+    "Farmer dashboard": st.Page(farm.render, title="Farmer dashboard", url_path="farm"),
+    "Evidence": st.Page(evidence.render, title="Evidence", url_path="evidence"),
+    "AI model": st.Page(model.render, title="The AI model", url_path="model"),
+    "Hardware": st.Page(hardware.render, title="Hardware link", url_path="hardware"),
+    "Business": st.Page(business.render, title="Business case", url_path="business"),
+    "Limits": st.Page(limits.render, title="Limits and sources", url_path="limits"),
 }
 st.session_state["_pages"] = PAGES
 
 nav = st.navigation({
-    "Product": [PAGES["Overview"], PAGES["Mission control"], PAGES["Digital twin"], PAGES["Farmer dashboard"]],
+    "Product": [PAGES["Overview"], PAGES["Mission control"], PAGES["Digital twin"], PAGES["The drone"],
+                PAGES["Farmer dashboard"]],
     "Proof": [PAGES["Evidence"], PAGES["AI model"]],
     "Build and business": [PAGES["Hardware"], PAGES["Business"], PAGES["Limits"]],
 })

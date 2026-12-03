@@ -30,45 +30,68 @@ N = 12
 TILE = 48          # px per cell in drawn maps (12 x 48 = 576 px)
 DEMO_SEED = 7      # the field closest to the median of E1 (Kezek 31.4% vs sweep 23.3%)
 
-# Palette: earthy, readable on a projector. Used by every chart and map.
+# Palette: warm paper, near-black ink, earthy signal colours. Used by every chart and map.
 C = {
-    "ink": "#1E2B22", "muted": "#5D6B60", "paper": "#F7F5EF", "panel": "#ECE8DD", "line": "#D9D3C4",
+    "ink": "#161B1D", "muted": "#5E6467", "paper": "#F3F0EA", "panel": "#E9E4DB", "line": "#D3CCBF",
     "brand": "#2E6B4F", "stress": "#C2562F", "likely": "#D9A23A", "healthy": "#5E9C59",
     "drone": "#2F6DB5", "lost": "#8A8F93", "alert": "#B3261E", "sweep": "#7D8479", "ndvi": "#5B8DB8",
 }
 RGB = {k: tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) for k, v in C.items()}
 
 STRESS_CLASSES = ["drydown", "nutrient_deficiency", "weed_cluster", "water"]
+ASSETS = ROOT / "app" / "assets"
 
 
 # ------------------------------------------------------------------ look and feel
+# One typeface (Golos Text, see .streamlit/config.toml), big plain headings, thin rules instead of
+# boxes, pill buttons. No eyebrows, no shadows, no glass.
 CSS = f"""
 <style>
-  .block-container {{padding-top: 1.6rem; padding-bottom: 3rem; max-width: 1400px;}}
-  h1, h2, h3 {{letter-spacing: -0.01em; color: {C['ink']};}}
-  h1 {{font-weight: 700;}}
-  .kz-eyebrow {{text-transform: uppercase; letter-spacing: .12em; font-size: .78rem;
-               color: {C['brand']}; font-weight: 700; margin-bottom: .2rem;}}
-  .kz-lede {{font-size: 1.15rem; color: {C['muted']}; max-width: 60rem; line-height: 1.55;}}
-  .kz-card {{background: #fff; border: 1px solid {C['line']}; border-radius: 10px;
-            padding: 1rem 1.1rem; height: 100%;}}
-  .kz-card h4 {{margin: 0 0 .35rem 0; font-size: 1.02rem; color: {C['ink']};}}
-  .kz-card p {{margin: 0; color: {C['muted']}; font-size: .95rem; line-height: 1.45;}}
-  .kz-big {{font-size: 2.2rem; font-weight: 700; color: {C['ink']}; line-height: 1.1;}}
-  .kz-big small {{font-size: 1rem; color: {C['muted']}; font-weight: 500;}}
-  .kz-tag {{display: inline-block; font-size: .72rem; padding: .1rem .45rem; border-radius: 4px;
-           background: {C['panel']}; color: {C['muted']}; margin-left: .3rem; vertical-align: middle;}}
-  .kz-step {{font-weight: 700; color: {C['brand']}; font-size: .85rem;}}
-  .kz-legend span {{display: inline-flex; align-items: center; margin-right: 1.1rem; font-size: .9rem;
+  [data-testid="stMainMenu"], [data-testid="stAppDeployButton"], [data-testid="stDecoration"],
+  [data-testid="stStatusWidget"], [data-testid="stHeaderActionElements"] {{display: none !important;}}
+  header[data-testid="stHeader"] {{background: transparent;}}
+  [data-testid="stElementContainer"]:has(style) {{display: none;}}
+  .block-container {{padding-top: 3.4rem; padding-bottom: 5rem; max-width: 1360px;}}
+  h1, h2, h3, h4 {{letter-spacing: -0.03em; font-weight: 500 !important; color: {C['ink']};}}
+  h3 {{margin-top: 1.4rem;}}
+  .kz-title {{font-size: clamp(2.5rem, 4.6vw, 3.8rem); font-weight: 500; letter-spacing: -0.045em;
+             line-height: 1.0; margin: 0 0 .7rem 0; color: {C['ink']};}}
+  .kz-sub {{font-size: 1.15rem; color: {C['muted']}; max-width: 44rem; line-height: 1.5; margin: 0 0 1.6rem 0;}}
+  .kz-lede {{font-size: 1.05rem; color: {C['muted']}; max-width: 46rem; line-height: 1.55;}}
+  .kz-card {{border-top: 1px solid {C['ink']}; padding-top: .85rem; height: 100%;}}
+  .kz-card h4 {{margin: 0 0 .35rem 0; font-size: 1.05rem; letter-spacing: -0.01em;}}
+  .kz-card p {{margin: 0; color: {C['muted']}; font-size: .95rem; line-height: 1.5;}}
+  .kz-big {{font-size: clamp(2.6rem, 4.2vw, 3.7rem); font-weight: 400; color: {C['ink']}; line-height: 1;
+           letter-spacing: -0.045em; margin: .5rem 0 .6rem 0; font-variant-numeric: tabular-nums;}}
+  .kz-big small {{font-size: .36em; color: {C['muted']}; font-weight: 400; letter-spacing: 0; margin-left: .25rem;}}
+  .kz-tag {{display: inline-block; font-size: .72rem; padding: .05rem .5rem; border-radius: 999px;
+           border: 1px solid {C['line']}; color: {C['muted']}; margin-left: .35rem; vertical-align: middle;}}
+  .kz-step {{color: {C['muted']}; font-size: .85rem; font-variant-numeric: tabular-nums;}}
+  .kz-legend span {{display: inline-flex; align-items: center; margin-right: 1.2rem; font-size: .9rem;
                    color: {C['muted']};}}
-  .kz-legend i {{width: 14px; height: 14px; border-radius: 3px; margin-right: .4rem; display: inline-block;}}
-  .kz-note {{border-left: 4px solid {C['likely']}; background: #FBF4E4; padding: .7rem 1rem;
-            border-radius: 4px; color: {C['ink']};}}
-  .kz-banner {{background: {C['alert']}; color: #fff; padding: .5rem 1rem; border-radius: 6px;
-              font-weight: 600;}}
-  div[data-testid="stMetricValue"] {{font-size: 1.7rem;}}
-  section[data-testid="stSidebar"] .kz-brand {{font-size: 1.5rem; font-weight: 800; letter-spacing: .08em;
-              color: {C['brand']};}}
+  .kz-legend i {{width: 11px; height: 11px; border-radius: 50%; margin-right: .45rem; display: inline-block;}}
+  .kz-note {{border-top: 1px solid {C['line']}; border-bottom: 1px solid {C['line']}; padding: .9rem 0;
+            color: {C['ink']}; font-size: .95rem; line-height: 1.55;}}
+  .kz-banner {{display: inline-block; background: {C['alert']}; color: #fff; padding: .5rem 1.2rem;
+              border-radius: 999px; font-weight: 500;}}
+  [data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-primary"],
+  [data-testid="stDownloadButton"] button {{
+      text-transform: uppercase; letter-spacing: .05em; font-weight: 500; padding: .6rem 1.4rem;
+      border: 1.5px solid {C['ink']} !important;}}
+  [data-testid="stBaseButton-secondary"], [data-testid="stDownloadButton"] button {{background: transparent;}}
+  [data-testid="stBaseButton-secondary"]:hover, [data-testid="stDownloadButton"] button:hover {{
+      background: {C['ink']}; color: {C['paper']};}}
+  [data-testid="stBaseButton-primary"] {{background: {C['ink']}; color: {C['paper']};}}
+  [data-testid="stBaseButton-primary"]:hover {{background: #000; color: #fff;}}
+  [data-testid="stBaseButton-secondary"] p, [data-testid="stBaseButton-primary"] p,
+  [data-testid="stDownloadButton"] button p {{font-size: .82rem;}}
+  [data-testid="stMetricLabel"] p {{font-size: .85rem; color: {C['muted']};}}
+  [data-testid="stMetricValue"] {{letter-spacing: -0.03em;}}
+  [data-testid="stExpander"] details {{border: 0; border-top: 1px solid {C['line']}; border-radius: 0;}}
+  [data-testid="stExpander"] summary {{padding-left: 0;}}
+  [data-testid="stPageLink"] a {{padding-left: 0;}}
+  [data-testid="stPageLink"] a p {{font-weight: 500;}}
+  [data-testid="stNavSectionHeader"] {{text-transform: none; letter-spacing: 0; font-weight: 500;}}
 </style>
 """
 
@@ -81,8 +104,22 @@ def style():
     st.markdown(CSS, unsafe_allow_html=True)
 
 
-def eyebrow(text: str):
-    st.markdown(f"<div class='kz-eyebrow'>{text}</div>", unsafe_allow_html=True)
+def header(title: str, sub: str | None = None):
+    """Page title: one big line, at most one short line under it."""
+    html = f"<h1 class='kz-title'>{title}</h1>" + (f"<p class='kz-sub'>{sub}</p>" if sub else "")
+    st.markdown(html, unsafe_allow_html=True)
+
+
+@st.cache_resource
+def asset_data_uri(name: str, mime: str) -> str:
+    """A file from app/assets as a data: URI, so the page needs no static server."""
+    import base64
+    return f"data:{mime};base64," + base64.b64encode((ASSETS / name).read_bytes()).decode()
+
+
+@st.cache_resource
+def asset_text(name: str) -> str:
+    return (ASSETS / name).read_text(encoding="utf-8")
 
 
 def lede(text: str):
@@ -394,7 +431,7 @@ def farm_map(seed: int, res, t: int, labels: bool = True) -> Image.Image:
         else:
             img[sl] = 0.6 * img[sl] + 0.4 * 0.92
     pad = 26 if labels else 0
-    canvas = Image.new("RGB", (N * TILE + pad, N * TILE + pad), (247, 245, 239))
+    canvas = Image.new("RGB", (N * TILE + pad, N * TILE + pad), RGB["paper"])
     canvas.paste(Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)), (pad, pad))
     d = ImageDraw.Draw(canvas)
     for k in range(N + 1):
@@ -432,30 +469,22 @@ def set_link(link):
 
 # ------------------------------------------------------------------ sidebar
 def sidebar():
-    """Brand, field picker and status lines, shown on every page."""
-    df, fake = get_scores()
+    """Field picker, report language and any warnings, shown on every page."""
+    _, fake = get_scores()
     with st.sidebar:
-        st.markdown("<div class='kz-brand'>KEZEK</div>", unsafe_allow_html=True)
-        st.caption("Which plot to check first")
         if "seed" not in st.session_state:
             st.session_state["seed"] = DEMO_SEED
         st.number_input("Field", min_value=0, max_value=99, step=1, key="seed",
                         help="Each number builds a different 12 x 12 field from 144 held-out test "
                              "images. Field 7 is the demo field (closest to the median result).")
         st.radio("Report language", ["Русский", "English"], key="lang", horizontal=True)
-        st.divider()
-        n_test = int((df["split"] == "test").sum())
         if fake:
             st.warning("Demo data (fake scores). Not for the deck.", icon=":material/science:")
-        else:
-            st.caption(f"Data: {n_test:,} held-out test images, {df[df.split == 'test'].field_id.nunique()} fields")
         _, n_thumbs = get_mosaic(st.session_state["seed"])
         if n_thumbs < N * N:
             st.caption(f"Photos: {n_thumbs}/144 found in outputs/thumbs")
         link = get_link()
-        if link is None:
-            st.caption("Hardware: off")
-        else:
+        if link is not None:
             snap = link.snapshot()
             alive = [d for d, s in snap["drones"].items() if s["alive"]]
             st.caption(f"Hardware: {link.name}, boards alive: {alive or 'none'}, "

@@ -17,11 +17,8 @@ def tagged_slider(raw, key, label, lo, hi, step):
 def render():
     K.style()
     raw = K.get_raw_config().get("cost", {})
-    K.eyebrow("Business case")
-    st.markdown("## Operators fly, cooperatives pay per hectare, Kezek charges a software fee")
-    K.lede("Kezek is software. It runs on drones that operators already own, so a cooperative never has "
-           "to buy hardware. Every number on this page is tagged <b>cited</b> (with a source) or "
-           "<b>assumption</b> (to be replaced by interview answers).")
+    K.header("Business case", "Operators fly drones they already own. Cooperatives pay per hectare. "
+             "Kezek charges a software fee. Every number is tagged cited or assumption.")
 
     st.markdown("### Cost to a cooperative, per hectare per season")
     col_a, col_b = st.columns([1.1, 1], gap="large")

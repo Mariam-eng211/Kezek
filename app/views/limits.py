@@ -10,9 +10,7 @@ from kezek.config import config_tags
 
 def render():
     K.style()
-    K.eyebrow("Limits and sources")
-    st.markdown("## What we have not proved yet, and where every fact comes from")
-    K.lede("Saying what we have not proved, before anyone asks, is what makes the rest believable.")
+    K.header("Limits and sources", "What we have not proved yet, and where every fact comes from.")
 
     st.markdown("### Real vs simulated")
     st.dataframe(pd.DataFrame([
