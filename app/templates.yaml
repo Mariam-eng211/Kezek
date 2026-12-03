@@ -1,36 +1,68 @@
-# Cooperative report texts.  Owner: Biz.
-# The app reads this file; change the words here, not in app.py.
-# !! The Kyrgyz (ky) lines are DRAFTS. A native speaker must read them aloud before Fri 17:00.
-# The app shows the cell name (e.g. C8: row letter A-L, column 1-12) before each message.
+# Farmer dashboard texts. Owner: Biz. The app reads this file; change the words here, not in code.
+# Languages: Russian (ru) and English (en). Kyrgyz was removed until a native speaker can check it.
 
 title:
-  ky: "Алгач текшерүүчү 5 аянт"
-  ru: "5 участков, которые нужно проверить первыми"
+  ru: "Отчёт по полю"
+  en: "Field report"
+
+subtitle:
+  ru: "Какие участки проверить первыми"
+  en: "Which plots to check first"
+
+kpi:
+  plots: {ru: "Участков в поле", en: "Plots in the field"}
+  checked: {ru: "Проверено дронами", en: "Checked by drones"}
+  confirmed: {ru: "Стресс подтверждён", en: "Stress confirmed"}
+  likely: {ru: "Вероятный стресс, ещё не проверен", en: "Likely stress, not yet checked"}
+
+legend:
+  stress: {ru: "Стресс подтверждён дроном", en: "Stress confirmed by drone"}
+  healthy: {ru: "Проверено: норма", en: "Checked: looks healthy"}
+  likely: {ru: "ИИ: проверить в первую очередь", en: "AI: check these first"}
+  open: {ru: "Ещё не проверено", en: "Not checked yet"}
+
+flight_time: {ru: "Время полёта дронов (доля полного облёта)", en: "Drone flight time (share of a full sweep)"}
+
+todo_title: {ru: "Список на сегодня", en: "To-do list for today"}
+todo_help:
+  ru: "Участки отсортированы по приоритету ИИ. Подтверждённые дроном стоят первыми."
+  en: "Plots sorted by AI priority. Plots a drone already confirmed come first."
 
 labels:
-  cell:
-    ky: "Аянт"
-    ru: "Участок"
-  score:
-    ky: "AI баасы"
-    ru: "Оценка AI"
+  cell: {ru: "Участок", en: "Plot"}
+  priority: {ru: "Приоритет ИИ", en: "AI priority"}
+  rank: {ru: "место", en: "rank"}
+  status: {ru: "Статус", en: "Status"}
+  problem: {ru: "Что нашёл дрон", en: "What the drone found"}
+  action: {ru: "Что делать", en: "What to do"}
 
-# Score cut-offs for choosing a message (assumption, not measured).
-bands:
-  likely_stress: 0.5
-  uncertain: 0.3
+status:
+  stress: {ru: "Подтверждено дроном", en: "Confirmed by drone"}
+  healthy: {ru: "Проверено, норма", en: "Checked, healthy"}
+  open: {ru: "Не проверено", en: "Not checked"}
 
-messages:
-  likely_stress:
-    ky: "Өсүмдүктөрдө стресс болушу мүмкүн (кургакчылык, отоо чөп же азык жетишсиздиги). Жеринен барып текшериңиз."
-    ru: "Возможен стресс посевов (сухость, сорняки или нехватка питания). Проверьте на месте."
-  uncertain:
-    ky: "Модель так эмес. Кийинки айланууда жеринен текшериңиз."
-    ru: "Модель не уверена. Проверьте на месте при следующем обходе."
-  no_problem:
-    ky: "Стресс белгилери байкалган жок. Пландуу текшерүү."
-    ru: "Признаков стресса не видно. Плановая проверка."
+problems:
+  drydown: {ru: "пересыхание", en: "drying out"}
+  nutrient_deficiency: {ru: "нехватка питания", en: "nutrient deficiency"}
+  weed_cluster: {ru: "очаг сорняков", en: "weed patch"}
+  water: {ru: "застой воды", en: "standing water"}
+  unknown: {ru: "стресс (тип не определён)", en: "stress (type not identified)"}
+
+actions:
+  drydown: {ru: "Проверьте полив на этом участке.", en: "Check irrigation on this plot."}
+  nutrient_deficiency: {ru: "Осмотрите листья; возможно, нужна подкормка.", en: "Inspect the leaves; it may need fertiliser."}
+  weed_cluster: {ru: "Осмотрите участок и решите, нужна ли прополка.", en: "Walk the plot and decide whether to weed."}
+  water: {ru: "Проверьте дренаж: вода застаивается.", en: "Check drainage: water is pooling."}
+  unknown: {ru: "Проверьте участок на месте.", en: "Check the plot on site."}
+  likely: {ru: "ИИ считает стресс вероятным. Проверьте на месте.", en: "The AI thinks stress is likely. Check on site."}
+  healthy: {ru: "Действий не нужно.", en: "No action needed."}
+  open: {ru: "Плановая проверка.", en: "Routine check."}
+
+types_title: {ru: "Найденные проблемы", en: "Problems found"}
 
 footer:
-  ky: "Жеринен текшериңиз. Бул диагноз эмес, кеңеш гана."
-  ru: "Проверьте на месте. Это подсказка, а не диагноз."
+  ru: "Это подсказка, а не диагноз. Решение принимает агроном на месте."
+  en: "This is a hint, not a diagnosis. The agronomist decides on site."
+
+download_csv: {ru: "Скачать таблицу (CSV)", en: "Download table (CSV)"}
+download_html: {ru: "Скачать отчёт для печати", en: "Download printable report"}

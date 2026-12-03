@@ -71,7 +71,7 @@ def main():
     field = build_field(df, a.seed, cfg["grid_n"])
     pair = run_pair(field, a.scenario, cfg)
     ts = pair["t_sweep"]
-    t_at = round(a.at * ts)
+    t_at = int(a.at * ts)  # floor, same cut-off as D25 and the app
 
     print(f"seed {a.seed} · scenario {a.scenario} · T_sweep {ts} ticks · "
           f"{field.total_stressed} stressed of {field.n ** 2}" + (" · FAKE" if fake else ""))
