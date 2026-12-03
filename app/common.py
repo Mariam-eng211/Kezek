@@ -1,0 +1,470 @@
+"""Shared helpers for every page of the Kezek app: data loading, colours, drawing, hardware.
+
+Rule from the plan: every number on screen comes from a file in outputs/ or from the
+simulator. Nothing is typed in by hand, and the app works with Wi-Fi off.
+"""
+from __future__ import annotations
+
+import re
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+import streamlit as st  # noqa: E402
+import yaml  # noqa: E402
+from PIL import Image, ImageDraw, ImageFont  # noqa: E402
+
+from kezek.config import load_config  # noqa: E402
+from kezek.fields import build_field, fake_scores, load_scores  # noqa: E402
+from kezek.sim import run_mission_full, sweep_time  # noqa: E402
+
+OUT = ROOT / "outputs"
+THUMBS = OUT / "thumbs"
+N = 12
+TILE = 48          # px per cell in drawn maps (12 x 48 = 576 px)
+DEMO_SEED = 7      # the field closest to the median of E1 (Kezek 31.4% vs sweep 23.3%)
+
+# Palette: earthy, readable on a projector. Used by every chart and map.
+C = {
+    "ink": "#1E2B22", "muted": "#5D6B60", "paper": "#F7F5EF", "panel": "#ECE8DD", "line": "#D9D3C4",
+    "brand": "#2E6B4F", "stress": "#C2562F", "likely": "#D9A23A", "healthy": "#5E9C59",
+    "drone": "#2F6DB5", "lost": "#8A8F93", "alert": "#B3261E", "sweep": "#7D8479", "ndvi": "#5B8DB8",
+}
+RGB = {k: tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) for k, v in C.items()}
+
+STRESS_CLASSES = ["drydown", "nutrient_deficiency", "weed_cluster", "water"]
+
+
+# ------------------------------------------------------------------ look and feel
+CSS = f"""
+<style>
+  .block-container {{padding-top: 1.6rem; padding-bottom: 3rem; max-width: 1400px;}}
+  h1, h2, h3 {{letter-spacing: -0.01em; color: {C['ink']};}}
+  h1 {{font-weight: 700;}}
+  .kz-eyebrow {{text-transform: uppercase; letter-spacing: .12em; font-size: .78rem;
+               color: {C['brand']}; font-weight: 700; margin-bottom: .2rem;}}
+  .kz-lede {{font-size: 1.15rem; color: {C['muted']}; max-width: 60rem; line-height: 1.55;}}
+  .kz-card {{background: #fff; border: 1px solid {C['line']}; border-radius: 10px;
+            padding: 1rem 1.1rem; height: 100%;}}
+  .kz-card h4 {{margin: 0 0 .35rem 0; font-size: 1.02rem; color: {C['ink']};}}
+  .kz-card p {{margin: 0; color: {C['muted']}; font-size: .95rem; line-height: 1.45;}}
+  .kz-big {{font-size: 2.2rem; font-weight: 700; color: {C['ink']}; line-height: 1.1;}}
+  .kz-big small {{font-size: 1rem; color: {C['muted']}; font-weight: 500;}}
+  .kz-tag {{display: inline-block; font-size: .72rem; padding: .1rem .45rem; border-radius: 4px;
+           background: {C['panel']}; color: {C['muted']}; margin-left: .3rem; vertical-align: middle;}}
+  .kz-step {{font-weight: 700; color: {C['brand']}; font-size: .85rem;}}
+  .kz-legend span {{display: inline-flex; align-items: center; margin-right: 1.1rem; font-size: .9rem;
+                   color: {C['muted']};}}
+  .kz-legend i {{width: 14px; height: 14px; border-radius: 3px; margin-right: .4rem; display: inline-block;}}
+  .kz-note {{border-left: 4px solid {C['likely']}; background: #FBF4E4; padding: .7rem 1rem;
+            border-radius: 4px; color: {C['ink']};}}
+  .kz-banner {{background: {C['alert']}; color: #fff; padding: .5rem 1rem; border-radius: 6px;
+              font-weight: 600;}}
+  div[data-testid="stMetricValue"] {{font-size: 1.7rem;}}
+  section[data-testid="stSidebar"] .kz-brand {{font-size: 1.5rem; font-weight: 800; letter-spacing: .08em;
+              color: {C['brand']};}}
+</style>
+"""
+
+
+# Neutral notes under metrics: no up/down arrow where the Streamlit version supports it.
+NOARROW = {"delta_arrow": "off"} if "delta_arrow" in __import__("inspect").signature(st.metric).parameters else {}
+
+
+def style():
+    st.markdown(CSS, unsafe_allow_html=True)
+
+
+def eyebrow(text: str):
+    st.markdown(f"<div class='kz-eyebrow'>{text}</div>", unsafe_allow_html=True)
+
+
+def lede(text: str):
+    st.markdown(f"<div class='kz-lede'>{text}</div>", unsafe_allow_html=True)
+
+
+def card(title: str, body: str):
+    st.markdown(f"<div class='kz-card'><h4>{title}</h4><p>{body}</p></div>", unsafe_allow_html=True)
+
+
+def legend(items: list[tuple[str, str]]):
+    html = "".join(f"<span><i style='background:{col}'></i>{label}</span>" for col, label in items)
+    st.markdown(f"<div class='kz-legend'>{html}</div>", unsafe_allow_html=True)
+
+
+def tag(text: str) -> str:
+    return f"<span class='kz-tag'>{text}</span>"
+
+
+# ------------------------------------------------------------------ data
+@st.cache_resource
+def get_cfg() -> dict:
+    return load_config()
+
+
+@st.cache_resource
+def get_raw_config() -> dict:
+    return yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
+
+
+@st.cache_resource
+def get_scores():
+    """(dataframe, is_fake). Real file if it exists, otherwise clearly labelled fake scores."""
+    path = OUT / "scores.csv"
+    if path.exists():
+        df = load_scores(path)
+        return df, bool(df["image_id"].astype(str).str.startswith("FAKE").any())
+    return fake_scores(), True
+
+
+@st.cache_resource
+def get_detail() -> pd.DataFrame | None:
+    """T2's scores_detail.csv: per-class share of each image (ground truth, from the masks).
+
+    Used only to name the problem a drone *confirmed* on a verified cell, never for ranking.
+    """
+    path = OUT / "scores_detail.csv"
+    if not path.exists():
+        return None
+    return pd.read_csv(path).set_index("image_id")
+
+
+@st.cache_resource
+def get_templates() -> dict:
+    return yaml.safe_load((ROOT / "app" / "templates.yaml").read_text(encoding="utf-8"))
+
+
+@st.cache_resource
+def get_field(seed: int):
+    """Same field as E1 for the same seed (T1's build_field)."""
+    df, _ = get_scores()
+    return build_field(df, seed, N)
+
+
+@st.cache_resource
+def get_t_sweep(seed: int) -> int:
+    return sweep_time(get_field(seed).stressed, get_cfg())
+
+
+def latest(pattern: str):
+    """(path, is_fake): newest real file matching pattern, else the newest fake one.
+
+    Sensitivity runs (_set-...) are never shown.
+    """
+    files = sorted(OUT.glob(pattern), key=lambda p: p.stat().st_mtime, reverse=True)
+    files = [p for p in files if "_set-" not in p.name]
+    real = [p for p in files if "FAKE" not in p.name]
+    if real:
+        return real[0], False
+    return (files[0], True) if files else (None, False)
+
+
+def commit_of(path: Path | None) -> str:
+    """'10dc791' from 'e1_10dc791_seeds0-19.csv'."""
+    if path is None:
+        return "?"
+    m = re.match(r"e\d_([0-9a-z]+?)(-dirty)?_", path.name + "_")
+    return m.group(1) if m else "?"
+
+
+@st.cache_data
+def headline_numbers() -> dict:
+    """The three deck numbers, read from the newest result files. Missing ones are None."""
+    out = {"e1": None, "e2": None, "e3": None}
+    p, fake = latest("e1_*seeds*[0-9].csv")
+    if p is not None:
+        d = pd.read_csv(p)
+        med = d.groupby("order")["d25"].median()
+        kz = [o for o in med.index if o.startswith("Kezek")]
+        if kz and "Row sweep" in med:
+            out["e1"] = {"kezek": med[kz[0]], "sweep": med["Row sweep"], "ndvi": med.get("NDVI order"),
+                         "n_fields": d["seed"].nunique(), "file": p.name, "fake": fake,
+                         "wins": int((lambda pv: (pv[kz[0]] > pv["Row sweep"]).sum())(
+                             d.pivot(index="seed", columns="order", values="d25")))}
+    p, fake = latest("e2_*.csv")
+    if p is not None:
+        d = pd.read_csv(p)
+        model = d[d["scorer"].str.startswith("Model")].iloc[0]
+        ndvi = d[d["scorer"].str.startswith("NDVI")].iloc[0]
+        out["e2"] = {"auc_model": model["auc"], "auc_ndvi": ndvi["auc"],
+                     "prec_model": model["precision_top20"], "prec_ndvi": ndvi["precision_top20"],
+                     "rec_model": model["recall_top20"], "rec_ndvi": ndvi["recall_top20"],
+                     "rec_max": model.get("max_possible_recall_top20"),
+                     "n_images": int(model["n_test_images"]), "n_fields": int(model["n_test_fields"]),
+                     "stressed_share": model["stressed_share"], "file": p.name, "fake": fake}
+    p, fake = latest("e3_*seeds*[0-9].csv")
+    if p is not None:
+        d = pd.read_csv(p)
+        med = d.groupby("scenario")["stressed_by_tsweep"].median()
+        out["e3"] = {k: med.get(k) for k in med.index}
+        out["e3"].update({"file": p.name, "fake": fake, "n_fields": d["seed"].nunique()})
+    return out
+
+
+@st.cache_data
+def e2_report() -> dict:
+    """Validation details from T2's e2_report_<commit>.md (seed spread, interval, splits)."""
+    p, _ = latest("e2_report_*.md")
+    if p is None:
+        return {}
+    text = p.read_text(encoding="utf-8")
+    out = {"file": p.name, "text": text}
+    m = re.search(r"Validation AUC: model ([\d.]+), NDVI ([\d.]+)", text)
+    if m:
+        out["val_model"], out["val_ndvi"] = float(m.group(1)), float(m.group(2))
+    m = re.search(r"spread ([\d.]+)\)", text)
+    if m:
+        out["spread"] = float(m.group(1))
+    m = re.search(r"Test AUC gap, field-bootstrap 90% interval: ([+\-\d.]+) to ([+\-\d.]+)", text)
+    if m:
+        out["test_gap_lo"], out["test_gap_hi"] = float(m.group(1)), float(m.group(2))
+    m = re.search(r"Best settings: (\{.*\})", text)
+    if m:
+        out["params"] = m.group(1)
+    out["splits"] = re.findall(r"\| (train|val|test) \| (\d+) \| (\d+) \| ([\d.]+)% \|", text)
+    out["kill_passed"] = "Kill criterion" in text and "passed" in text
+    out["alarms"] = (re.search(r"Leakage alarms: (.*)", text) or [None, "?"])[1]
+    return out
+
+
+@st.cache_data
+def model_timing() -> str | None:
+    """T2's measured line from scripts/time_model.py, e.g. '1000 images: 41.2 ms per image ...'."""
+    p = OUT / "timing.txt"
+    return p.read_text(encoding="utf-8").strip() if p.exists() else None
+
+
+@st.cache_data
+def oracle_ceiling(n_fields: int = 20) -> float:
+    """Median D25 if the drones knew the true labels (score = 1 for stressed): the best any
+    scorer could do with this planner. Computed by the simulator, not typed in."""
+    cfg = get_cfg()
+    vals = []
+    for seed in range(n_fields):
+        f = get_field(seed)
+        perfect = {cell: float(s) for cell, s in f.stressed.items()}
+        res = run_mission_full(perfect, f.stressed, cfg, "priority", "hybrid")
+        ts = sweep_time(f.stressed, cfg)
+        vals.append(res.found_at(int(cfg["d_cutoff"] * ts)) / max(res.total_stressed, 1))
+    return float(np.median(vals))
+
+
+def cell_name(cell) -> str:
+    """Rows A-L, columns 1-12, e.g. C8."""
+    return f"{chr(ord('A') + cell[0])}{cell[1] + 1}"
+
+
+def stress_type(image_id: str) -> str | None:
+    """Dominant stress class on this image (ground truth), or None if unknown/none."""
+    d = get_detail()
+    if d is None or image_id not in d.index:
+        return None
+    row = d.loc[image_id]
+    shares = {c: float(row.get(f"share_{c}", 0) or 0) for c in STRESS_CLASSES}
+    best = max(shares, key=shares.get)
+    return best if shares[best] > 0 else None
+
+
+def priority_rank(field) -> dict:
+    """{cell: 1..144} by AI score, 1 = check first."""
+    order = sorted(field.scores["model"].items(), key=lambda kv: (-kv[1], kv[0]))
+    return {cell: i + 1 for i, (cell, _) in enumerate(order)}
+
+
+# ------------------------------------------------------------------ images
+def thumb(image_id: str, size: int = TILE) -> np.ndarray:
+    """Thumbnail from outputs/thumbs/, or a neutral tile if it is missing.
+
+    The placeholder is never coloured by the true label: that would show the answer.
+    """
+    path = THUMBS / f"{image_id}.png"
+    if path.exists():
+        img = Image.open(path).convert("RGB").resize((size, size))
+        return np.asarray(img, dtype=np.float32) / 255.0
+    return np.full((size, size, 3), 0.86, dtype=np.float32)
+
+
+def thumb_image(image_id: str, size: int = 128) -> Image.Image:
+    return Image.fromarray((thumb(image_id, size) * 255).astype(np.uint8))
+
+
+@st.cache_resource
+def get_mosaic(seed: int) -> tuple[np.ndarray, int]:
+    field = get_field(seed)
+    mosaic = np.zeros((N * TILE, N * TILE, 3), dtype=np.float32)
+    found = 0
+    for (r, c), image_id in field.image_ids.items():
+        found += (THUMBS / f"{image_id}.png").exists()
+        mosaic[r * TILE:(r + 1) * TILE, c * TILE:(c + 1) * TILE] = thumb(image_id)
+    return mosaic, found
+
+
+def _font(size):
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:  # Pillow < 10.1
+        return ImageFont.load_default()
+
+
+def _priority_rgb(score: float) -> np.ndarray:
+    """AI priority as a warm overlay: pale sand (low) -> amber -> terracotta (high)."""
+    lo, mid, hi = np.array([239, 232, 214]), np.array(RGB["likely"]), np.array(RGB["stress"])
+    s = float(np.clip(score, 0, 1))
+    col = lo + (mid - lo) * (s / 0.6) if s < 0.6 else mid + (hi - mid) * ((s - 0.6) / 0.4)
+    return col / 255.0
+
+
+@st.cache_resource
+def get_background(seed: int, show_heatmap: bool) -> Image.Image:
+    field = get_field(seed)
+    mosaic, _ = get_mosaic(seed)
+    img = mosaic.copy()
+    if show_heatmap:
+        heat = np.zeros_like(img)
+        for (r, c), s in field.scores["model"].items():
+            heat[r * TILE:(r + 1) * TILE, c * TILE:(c + 1) * TILE] = _priority_rgb(s)
+        img = 0.5 * img + 0.5 * heat
+    bg = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8))
+    d = ImageDraw.Draw(bg)
+    for k in range(N + 1):
+        d.line([(k * TILE, 0), (k * TILE, N * TILE)], fill=(255, 255, 255), width=1)
+        d.line([(0, k * TILE), (N * TILE, k * TILE)], fill=(255, 255, 255), width=1)
+    return bg
+
+
+def draw_frame(seed, show_heatmap, field, res, t) -> Image.Image:
+    """One animation frame: photos (+ AI overlay), checked cells, drones, link banner."""
+    t = min(t, res.t_end)
+    img = get_background(seed, show_heatmap).copy()
+    d = ImageDraw.Draw(img)
+    h = TILE // 2
+    for (r, c) in res.verified_until(t):
+        cx, cy = c * TILE + h, r * TILE + h
+        if field.stressed[(r, c)]:
+            rad = int(TILE * 0.36)
+            d.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=RGB["stress"], width=4)
+            d.ellipse([cx - rad + 4, cy - rad + 4, cx + rad - 4, cy + rad - 4], outline=(255, 255, 255), width=1)
+        else:
+            d.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=RGB["healthy"], outline=(255, 255, 255))
+    font = _font(14)
+    for did, (r, c), alive in res.trace[t]:
+        cx, cy = c * TILE + h, r * TILE + h
+        tgt = res.targets[t].get(did) if alive else None
+        if tgt is not None and tgt != (r, c):
+            tx, ty = tgt[1] * TILE + h, tgt[0] * TILE + h
+            d.line([(cx, cy), (tx, ty)], fill=RGB["drone"], width=2)
+        tri = [(cx, cy - 17), (cx - 15, cy + 12), (cx + 15, cy + 12)]
+        d.polygon(tri, fill=RGB["drone"] if alive else RGB["lost"], outline=(255, 255, 255))
+        d.text((cx, cy + 3), str(did), fill=(255, 255, 255), font=font, anchor="mm")
+    if not res.link_up[t]:
+        w = N * TILE
+        d.rectangle([w * 0.18, 6, w * 0.82, 40], fill=RGB["alert"])
+        d.text((w / 2, 23), "GROUND LINK LOST", fill=(255, 255, 255), font=_font(20), anchor="mm")
+    return img
+
+
+def cell_status(field, res, t) -> dict:
+    """{cell: 'stress' | 'healthy' | 'open'} at tick t."""
+    done = res.verified_until(min(t, res.t_end))
+    return {cell: ("stress" if field.stressed[cell] else "healthy") if cell in done else "open"
+            for cell in field.image_ids}
+
+
+def farm_map(seed: int, res, t: int, labels: bool = True) -> Image.Image:
+    """Farmer's map: photo of each plot tinted by what is known, with A-L / 1-12 labels."""
+    field = get_field(seed)
+    mosaic, _ = get_mosaic(seed)
+    status = cell_status(field, res, t)
+    rank = priority_rank(field)
+    img = mosaic.copy()
+    for (r, c), s in status.items():
+        sl = (slice(r * TILE, (r + 1) * TILE), slice(c * TILE, (c + 1) * TILE))
+        if s == "stress":
+            img[sl] = 0.35 * img[sl] + 0.65 * np.array(RGB["stress"]) / 255
+        elif s == "healthy":
+            img[sl] = 0.55 * img[sl] + 0.45 * np.array(RGB["healthy"]) / 255
+        elif rank[(r, c)] <= 30:   # not checked yet, but the AI ranks it high
+            img[sl] = 0.45 * img[sl] + 0.55 * np.array(RGB["likely"]) / 255
+        else:
+            img[sl] = 0.6 * img[sl] + 0.4 * 0.92
+    pad = 26 if labels else 0
+    canvas = Image.new("RGB", (N * TILE + pad, N * TILE + pad), (247, 245, 239))
+    canvas.paste(Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)), (pad, pad))
+    d = ImageDraw.Draw(canvas)
+    for k in range(N + 1):
+        d.line([(pad + k * TILE, pad), (pad + k * TILE, pad + N * TILE)], fill=(255, 255, 255), width=1)
+        d.line([(pad, pad + k * TILE), (pad + N * TILE, pad + k * TILE)], fill=(255, 255, 255), width=1)
+    if labels:
+        f = _font(13)
+        for k in range(N):
+            d.text((pad + k * TILE + TILE / 2, pad / 2), str(k + 1), fill=RGB["muted"], font=f, anchor="mm")
+            d.text((pad / 2, pad + k * TILE + TILE / 2), chr(65 + k), fill=RGB["muted"], font=f, anchor="mm")
+    for (r, c), s in status.items():
+        if s == "stress":
+            cx, cy = pad + c * TILE + TILE // 2, pad + r * TILE + TILE // 2
+            d.text((cx, cy), "!", fill=(255, 255, 255), font=_font(22), anchor="mm")
+    return canvas
+
+
+# ------------------------------------------------------------------ hardware
+def hw_cfg() -> dict:
+    raw = get_raw_config().get("hardware", {})
+    return {k: v["value"] for k, v in raw.items()}
+
+
+def get_link():
+    """The active hardware link (VirtualLink or SerialLink), or None when hardware is off."""
+    return st.session_state.get("hw_link")
+
+
+def set_link(link):
+    old = st.session_state.get("hw_link")
+    if old is not None and old is not link:
+        old.close()
+    st.session_state["hw_link"] = link
+
+
+# ------------------------------------------------------------------ sidebar
+def sidebar():
+    """Brand, field picker and status lines, shown on every page."""
+    df, fake = get_scores()
+    with st.sidebar:
+        st.markdown("<div class='kz-brand'>KEZEK</div>", unsafe_allow_html=True)
+        st.caption("Which plot to check first")
+        if "seed" not in st.session_state:
+            st.session_state["seed"] = DEMO_SEED
+        st.number_input("Field", min_value=0, max_value=99, step=1, key="seed",
+                        help="Each number builds a different 12 x 12 field from 144 held-out test "
+                             "images. Field 7 is the demo field (closest to the median result).")
+        st.radio("Report language", ["Русский", "English"], key="lang", horizontal=True)
+        st.divider()
+        n_test = int((df["split"] == "test").sum())
+        if fake:
+            st.warning("Demo data (fake scores). Not for the deck.", icon=":material/science:")
+        else:
+            st.caption(f"Data: {n_test:,} held-out test images, {df[df.split == 'test'].field_id.nunique()} fields")
+        _, n_thumbs = get_mosaic(st.session_state["seed"])
+        if n_thumbs < N * N:
+            st.caption(f"Photos: {n_thumbs}/144 found in outputs/thumbs")
+        link = get_link()
+        if link is None:
+            st.caption("Hardware: off")
+        else:
+            snap = link.snapshot()
+            alive = [d for d, s in snap["drones"].items() if s["alive"]]
+            st.caption(f"Hardware: {link.name}, boards alive: {alive or 'none'}, "
+                       f"link {'up' if snap['link_up'] else 'CUT'}")
+
+
+def lang() -> str:
+    return "ru" if st.session_state.get("lang", "Русский") == "Русский" else "en"
+
+
+def now_str() -> str:
+    return time.strftime("%Y-%m-%d %H:%M")

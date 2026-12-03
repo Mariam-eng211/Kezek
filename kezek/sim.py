@@ -179,8 +179,12 @@ def run_mission_full(scores: dict, stressed: dict, cfg: dict, order: str = "prio
                 if order == "sweep":
                     orphans.extend(freed)
                 word = "cell" if len(freed) == 1 else "cells"
-                log("drone_lost", f"Drone {d.id} lost, {len(freed)} {word} re-assigned",
-                    drone=d.id, cells=len(freed))
+                if order == "sweep":
+                    text = f"Drone {d.id} lost, {len(freed)} {word} of its route re-assigned"
+                else:  # priority: no fixed route; every open cell is already shared work
+                    text = (f"Drone {d.id} lost; the other drones share all remaining cells"
+                            + (f" (its claimed cell released)" if freed else ""))
+                log("drone_lost", text, drone=d.id, cells=len(freed))
 
         # Move or verify, in drone-id order (lower id wins ties for the same cell).
         n_holding = 0

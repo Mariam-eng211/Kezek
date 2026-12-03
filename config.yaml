@@ -85,3 +85,47 @@ cost:                      # owner: Biz (read by the app's Cost tab). Replace va
     value: 1200
     tag: cited
     note: "Agrodrone.kg spraying price, FAO AgriTech Observatory"
+
+t2:                        # owner: T2 (read by kezek/build.py and scripts/make_scores.py)
+  target_classes:
+    value: [drydown, nutrient_deficiency, weed_cluster, water]
+    tag: assumption
+    note: "Stress classes; only those present in the download are used (printed by make_scores.py)"
+  label_min_share:
+    value: 0.05
+    tag: assumption
+    note: "Image is 'stressed' if a target class covers >= 5% of its valid area"
+  min_valid_share:
+    value: 0.5
+    tag: assumption
+    note: "Skip crops with under half their pixels inside boundary and valid mask"
+  split_seed:
+    value: 0
+    tag: assumption
+    note: "Seed for any random split step (the official split is used when present)"
+  train_cap:
+    value: 15000
+    tag: assumption
+    note: "Max training images, sampled with seed 0, to keep feature extraction under ~30 min"
+  tile_px:
+    value: 512
+    tag: cited
+    note: "Agriculture-Vision crop size (CVPR 2020 paper)"
+
+hardware:                  # owner: T1 (read by kezek/hardware.py and the Hardware page)
+  baud:
+    value: 115200
+    tag: assumption
+    note: "Serial speed between the ground ESP32 and the laptop (must match the sketch)"
+  heartbeat_ms:
+    value: 200
+    tag: assumption
+    note: "How often the drone ESP32 sends a heartbeat over ESP-NOW"
+  heartbeat_timeout_s:
+    value: 1.5
+    tag: assumption
+    note: "Real seconds of silence before the app treats a hardware drone board as lost"
+  hardware_drone_id:
+    value: 2
+    tag: assumption
+    note: "Which simulated drone the drone ESP32 stands for (Drone 2, as in the demo)"

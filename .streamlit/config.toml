@@ -1,0 +1,18 @@
+# Kezek look: light, earthy, readable on a projector. Applies when you run `streamlit run app/app.py`
+# from the repo folder.
+[theme]
+base = "light"
+primaryColor = "#2E6B4F"
+backgroundColor = "#F7F5EF"
+secondaryBackgroundColor = "#ECE8DD"
+textColor = "#1E2B22"
+font = "sans serif"
+baseRadius = "small"
+borderColor = "#D9D3C4"
+showSidebarBorder = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
