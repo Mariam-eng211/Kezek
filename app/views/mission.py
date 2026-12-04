@@ -26,7 +26,7 @@ def render():
     field = K.get_field(seed)
     link = K.get_link()
 
-    K.header("Mission control", "Same three drones, same field. Who finds the problems first?")
+    K.header("Mission control", "Same three drones, same field. Who finds the problems first?", field=True)
 
     c1, c2, c3, c4 = st.columns([2.2, 1.6, 1.2, 1.3])
     with c1:
@@ -40,7 +40,7 @@ def render():
             loss_share = st.slider("Drone 2 goes silent at (% of a full sweep)", 5, 90,
                                    int(cfg["event_at_share"] * 100), step=5)
         if hw_event:
-            st.caption(":material/settings_input_antenna: Hardware is on: "
+            st.caption("Hardware is on: "
                        + ("unplug the drone board to lose Drone 2." if scenario == "drone_lost"
                           else "press BOOT on the ground board to cut the link."))
     with c2:
@@ -153,7 +153,7 @@ def render():
         info_slot.info(f"Paused at {cfg['d_cutoff']:.0%} of a full sweep: "
                        f"{pair['left']['title']} found {lf.found_at(t_pause)}/{lf.total_stressed}, "
                        f"{pair['right']['title']} found {rt.found_at(t_pause)}/{rt.total_stressed}. "
-                       "Press Continue.", icon=":material/pause_circle:")
+                       "Press Continue.")
 
     with st.expander("How to read this screen, and what the simulation does not model"):
         st.markdown(f"""

@@ -42,7 +42,7 @@ def surface_values(field, res, t):
     return np.kron(v, np.ones((2, 2)))   # 2 points per cell edge -> crisp plots
 
 
-COLORSCALE = [[0.0, "#F1EBDC"], [0.30, "#E9CF97"], [0.55, K.C["likely"]], [0.60, K.C["likely"]],
+COLORSCALE = [[0.0, "#EAEEE3"], [0.30, "#EBD3A0"], [0.55, K.C["likely"]], [0.60, K.C["likely"]],
               [0.70, K.C["healthy"]], [0.86, K.C["healthy"]], [0.87, K.C["stress"]], [1.0, K.C["stress"]]]
 
 
@@ -143,8 +143,10 @@ def render():
     seed = st.session_state.get("seed", K.DEMO_SEED)
     field = K.get_field(seed)
 
-    K.header("Digital twin", "The field, the drones and their radio links, live. Blue lines are the "
-             "ground link; dotted green lines are drones sharing claims. Press Play or drag the slider.")
+    K.header("Digital twin", "A live 3D copy of the field, the drones and their radio links.",
+             "Every plot carries its photo, its AI score and what the drones have confirmed. "
+             "The twin shows who talks to whom: blue lines are the ground link, dotted green lines are "
+             "drones sharing claims with each other. Press Play, or drag the time slider.", field=True)
 
     c1, c2 = st.columns([1.4, 1])
     with c1:
@@ -160,7 +162,7 @@ def render():
     t = min(res.t_end, int(pct / 100 * ts))
 
     K.legend([(K.C["stress"], "Stress confirmed"), (K.C["healthy"], "Checked, healthy"),
-              (K.C["likely"], "Not checked, high AI priority"), ("#F1EBDC", "Not checked, low priority"),
+              (K.C["likely"], "Not checked, high AI priority"), ("#EAEEE3", "Not checked, low priority"),
               (K.C["drone"], "Drone"), (K.C["brand"], "Ground station")])
 
     left, right = st.columns([1.75, 1], gap="large")

@@ -26,8 +26,10 @@ from app import common as K  # noqa: E402
 from app.views import (business, drone, evidence, farm, hardware, limits, mission, model,  # noqa: E402
                        overview, twin)
 
-st.set_page_config(page_title="Kezek · which plot to check first", page_icon=":material/flight:",
-                   layout="wide", initial_sidebar_state="auto")
+STATIC = ROOT / "app" / "static"
+st.set_page_config(page_title="Kezek · which plot to check first", page_icon=str(STATIC / "kezek-mark.png"),
+                   layout="wide", initial_sidebar_state="collapsed")
+st.logo(str(STATIC / "kezek-logo.svg"), size="large")
 
 PAGES = {
     "Overview": st.Page(overview.render, title="Overview", url_path="overview", default=True),
@@ -43,12 +45,13 @@ PAGES = {
 }
 st.session_state["_pages"] = PAGES
 
+# Navigation sits in a bar at the top of every page: the main pages as links, the rest in two menus.
+# On a phone Streamlit folds the bar into a menu button.
 nav = st.navigation({
-    "Product": [PAGES["Overview"], PAGES["Mission control"], PAGES["Digital twin"], PAGES["The drone"],
-                PAGES["Farmer dashboard"]],
+    "": [PAGES["Overview"], PAGES["Mission control"], PAGES["Digital twin"], PAGES["The drone"],
+         PAGES["Farmer dashboard"]],
     "Proof": [PAGES["Evidence"], PAGES["AI model"]],
     "Build and business": [PAGES["Hardware"], PAGES["Business"], PAGES["Limits"]],
-})
+}, position="top")
 K.style()
-K.sidebar()
 nav.run()

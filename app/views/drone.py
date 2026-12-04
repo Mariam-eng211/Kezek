@@ -45,32 +45,32 @@ VIEWER = """<!doctype html>
 <style>
   @font-face {font-family: 'Golos Text'; src: url('app/static/golos-text-latin-wght-normal.woff2') format('woff2');
               font-weight: 400 900;}
-  html, body {margin: 0; background: transparent; font-family: 'Golos Text', system-ui, sans-serif; color: #161B1D;}
+  html, body {margin: 0; background: transparent; font-family: 'Golos Text', system-ui, sans-serif; color: #13261F;}
   .wrap {display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 32px; align-items: start;}
   .stage {position: relative; height: 520px; border-radius: 18px; overflow: hidden; cursor: grab; touch-action: none;
-          background: radial-gradient(ellipse at 50% 42%, #FBFAF6 0%, #EFEBE3 55%, #E3DDD2 100%);}
+          background: radial-gradient(ellipse at 50% 42%, #FAFBF7 0%, #ECF0E7 55%, #DDE4D6 100%);}
   .stage:active {cursor: grabbing;}
   canvas {display: block; width: 100%; height: 100%;}
   .hot {position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
-        background: #161B1D; color: #F3F0EA; border: 0; font: 500 12px 'Golos Text', sans-serif; cursor: pointer;
+        background: #13261F; color: #F1F3EC; border: 0; font: 500 12px 'Golos Text', sans-serif; cursor: pointer;
         display: flex; align-items: center; justify-content: center; padding: 0; transition: opacity .2s, background .2s;}
   .hot.back {opacity: .28;}
-  .hot.on {background: #C2562F;}
-  .hint {position: absolute; left: 18px; bottom: 14px; font-size: 13px; color: #5E6467; pointer-events: none;}
+  .hot.on {background: #C4472C;}
+  .hint {position: absolute; left: 18px; bottom: 14px; font-size: 13px; color: #56655C; pointer-events: none;}
   .spin {position: absolute; right: 14px; bottom: 12px; font: 500 12px 'Golos Text', sans-serif; letter-spacing: .05em;
-         text-transform: uppercase; background: transparent; color: #161B1D; border: 1.5px solid #161B1D;
+         text-transform: uppercase; background: transparent; color: #13261F; border: 1.5px solid #13261F;
          border-radius: 999px; padding: 7px 14px; cursor: pointer;}
-  .spin:hover {background: #161B1D; color: #F3F0EA;}
-  ol {list-style: none; margin: 0; padding: 0; border-top: 1px solid #161B1D;}
-  li button {width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid #D3CCBF;
+  .spin:hover {background: #13261F; color: #F1F3EC;}
+  ol {list-style: none; margin: 0; padding: 0; border-top: 1px solid #13261F;}
+  li button {width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid #C3CCBC;
              padding: 13px 2px; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; cursor: pointer;
-             font: 16px 'Golos Text', sans-serif; color: #161B1D;}
-  li button .n {color: #5E6467; font-size: 13px; padding-top: 2px; font-variant-numeric: tabular-nums;}
-  li button .d {display: none; color: #5E6467; font-size: 14px; line-height: 1.5; margin-top: 4px;}
-  li button.on .n {color: #C2562F;}
+             font: 16px 'Golos Text', sans-serif; color: #13261F;}
+  li button .n {color: #56655C; font-size: 13px; padding-top: 2px; font-variant-numeric: tabular-nums;}
+  li button .d {display: none; color: #56655C; font-size: 14px; line-height: 1.5; margin-top: 4px;}
+  li button.on .n {color: #C4472C;}
   li button.on .d {display: block;}
   .fallback {position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-             color: #5E6467; padding: 24px; text-align: center;}
+             color: #56655C; padding: 24px; text-align: center;}
   @media (max-width: 760px) {.wrap {grid-template-columns: minmax(0, 1fr); gap: 16px;} .stage {height: 360px;}}
 </style></head>
 <body>
@@ -112,8 +112,8 @@ var PARTS = __PARTS__;
   var scene = new THREE.Scene();
 
   var env = new THREE.Scene(), geo = new THREE.SphereGeometry(50, 48, 24), pos = geo.attributes.position, cols = [];
-  var v = new THREE.Vector3(), c = new THREE.Color(), top = new THREE.Color(0xffffff), mid = new THREE.Color(0xe9e4db),
-      low = new THREE.Color(0x6b665e);
+  var v = new THREE.Vector3(), c = new THREE.Color(), top = new THREE.Color(0xffffff), mid = new THREE.Color(0xe1e7da),
+      low = new THREE.Color(0x5f6a60);
   for (var i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i).normalize();
     if (v.y > 0) c.copy(mid).lerp(top, Math.pow(v.y, 0.5)); else c.copy(mid).lerp(low, Math.min(1, -v.y * 2));
@@ -130,7 +130,7 @@ var PARTS = __PARTS__;
   key.shadow.bias = -0.0008; key.shadow.normalBias = 0.05; key.shadow.radius = 4;
   scene.add(key);
   var rim = new THREE.DirectionalLight(0xffd2a6, 1.2); rim.position.set(5, 3, -6); scene.add(rim);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8478, 0.45));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x7d887e, 0.45));
 
   var d = kezekDrone(THREE, { spin: !reduce });
   var drone = d.group; drone.position.y = 0.15; scene.add(drone);

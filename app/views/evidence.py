@@ -43,8 +43,9 @@ def render():
     K.style()
     cfg = K.get_cfg()
     H = K.headline_numbers()
-    K.header("Evidence", "What we measured, on fields the model never saw. Every number is read from "
-             "the experiment files in outputs/.")
+    K.header("Evidence", "What we measured, on fields the model never saw.",
+             "Every number on this page is read from the experiment files in <code>outputs/</code>. "
+             "File names carry the code version (commit), so each number can be traced to the code that made it.")
 
     # ---------------- E1
     st.markdown("### E1 · Does AI ordering find stressed plots sooner?")
@@ -109,7 +110,7 @@ def render():
         st.caption(note + f"Source: `{e2['file']}`" + (f", `{rep['file']}`" if rep else "")
                    + (" · FAKE" if e2["fake"] else ""))
         if "nogit" in e2["file"]:
-            st.caption(":material/warning: This E2 file is not tied to a commit. Re-run "
+            st.caption("This E2 file is not tied to a commit. Re-run "
                        "`python scripts/make_scores.py` inside the repo before the freeze.")
 
     # ---------------- E3

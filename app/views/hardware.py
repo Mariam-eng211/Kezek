@@ -37,8 +37,11 @@ def live_status():
 def render():
     K.style()
     hw = K.hw_cfg()
-    K.header("Hardware link", "Two ESP32 boards put a real radio heartbeat inside the simulation. "
-             "Unplug the drone board and Drone 2 is lost; press BOOT and the ground link is cut.")
+    K.header("Hardware link", "Two ESP32 boards: a real radio heartbeat inside the simulation.",
+             "The drone board stands in for Drone 2's radio and sends a heartbeat five times a second over "
+             "ESP-NOW. Unplug it and the app declares Drone 2 lost, exactly as the simulator would. "
+             "Press BOOT on the ground board and the ground link is cut. These boards are a stand-in for "
+             "the radio only; real drones need flight hardware (see below).")
 
     mode = st.radio("Mode", MODES, horizontal=True, key="hw_mode")
     link = K.get_link()

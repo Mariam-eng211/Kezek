@@ -1,12 +1,12 @@
-# Kezek look: warm paper, near-black ink, one typeface (Golos Text, served from app/static so it
-# works offline). Applies when you run `python -m streamlit run app/app.py` from the repo folder.
+# Kezek look: our own palette (see docs/BRAND.md), one typeface (Golos Text, served from app/static
+# so it works offline). Applies when you run `python -m streamlit run app/app.py` from the repo folder.
 [theme]
 base = "light"
-primaryColor = "#1C2427"
-backgroundColor = "#F3F0EA"
-secondaryBackgroundColor = "#E9E4DB"
-textColor = "#161B1D"
-linkColor = "#2E6B4F"
+primaryColor = "#EE6A2E"
+backgroundColor = "#F1F3EC"
+secondaryBackgroundColor = "#E1E7DA"
+textColor = "#13261F"
+linkColor = "#2B6A4C"
 linkUnderline = false
 font = "Golos Text, sans-serif"
 headingFont = "Golos Text, sans-serif"
@@ -17,7 +17,7 @@ metricValueFontSize = "1.9rem"
 metricValueFontWeight = 400
 baseRadius = "medium"
 buttonRadius = "full"
-borderColor = "#D3CCBF"
+borderColor = "#C3CCBC"
 showWidgetBorder = true
 showSidebarBorder = true
 
@@ -46,8 +46,8 @@ weight = "400 900"
 unicodeRange = "U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F"
 
 [theme.sidebar]
-backgroundColor = "#ECE7DE"
-secondaryBackgroundColor = "#E2DCD1"
+backgroundColor = "#E8ECE2"
+secondaryBackgroundColor = "#DCE3D5"
 
 [server]
 enableStaticServing = true

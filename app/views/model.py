@@ -31,16 +31,18 @@ def render():
     df, fake = K.get_scores()
     rep = K.e2_report()
     H = K.headline_numbers()
-    K.header("The AI model", "One aerial photo in, one number from 0 to 1 out. It does not diagnose: "
-             "it only decides the order in which drones check plots.")
+    K.header("The AI model", "A small, fast model that ranks plots by how likely they are stressed.",
+             "The model looks at one aerial photo of one plot and outputs a number from 0 to 1. "
+             "It does not fly anything and it does not diagnose. It only decides the order in which "
+             "drones check plots.")
 
     st.graphviz_chart("""
 digraph {
-  rankdir=LR; bgcolor="transparent"; node [shape=box, style="rounded", color="#161B1D", penwidth=1.2,
-  fontname="Helvetica", fontsize=11, fontcolor="#161B1D", margin="0.18,0.1"]; edge [color="#5E6467"];
+  rankdir=LR; bgcolor="transparent"; node [shape=box, style="rounded", color="#13261F", penwidth=1.2,
+  fontname="Helvetica", fontsize=11, fontcolor="#13261F", margin="0.18,0.1"]; edge [color="#56655C"];
   photo [label="Aerial photo of a plot\\n(red, green, blue,\\nnear-infrared)"];
   feats [label="15 numbers per photo\\n(colour, NDVI, texture)"];
-  model [label="Gradient-boosting model\\n(HistGradientBoosting)", style="rounded,filled", fillcolor="#161B1D", fontcolor="#F3F0EA"];
+  model [label="Gradient-boosting model\\n(HistGradientBoosting)", style="rounded,filled", fillcolor="#13261F", fontcolor="#F1F3EC"];
   score [label="Score 0-1\\n= check-first priority"];
   plan  [label="Planner:\\nscore / (1 + distance)"];
   drone [label="Drones verify\\nhighest first"];
@@ -106,11 +108,11 @@ digraph {
     st.markdown("### Speed and size")
     timing = K.model_timing()
     if timing:
-        st.success(f"Measured by `scripts/time_model.py`: {timing}", icon=":material/timer:")
+        st.success(f"Measured by `scripts/time_model.py`: {timing}")
     else:
         st.info("Not measured on this laptop yet. T2 runs `python scripts/time_model.py --data data/av2017`, "
                 "which writes `outputs/timing.txt` (milliseconds per plot and the model file size). "
-                "Say the measured number on stage, never a guess.", icon=":material/timer:")
+                "Say the measured number on stage, never a guess.")
 
     st.markdown("### Why this model and not a big neural network")
     a, b, c = st.columns(3)

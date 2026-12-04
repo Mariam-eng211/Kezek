@@ -1,17 +1,24 @@
-"""Build app/assets/hero.jpg: an evening field with mountains, and the Kezek drone in front.
+"""Build the Overview hero: an evening field with mountains and the Kezek drone hovering in front.
 
 The background is painted with numpy (sky, Tian Shan-like ridges, a patchwork of plots in
 perspective), blurred like a shallow-focus photo, then the drone layer from render.js is
 composited on top and the whole frame is graded. Nothing here comes from a photo or a dataset.
 
-    node tools/hero/render.js drone_layer.png "w=2400&h=1350&ss=2&dist=12.5&tx=-0.78&env=0.45"
-    python tools/hero/make_hero.py drone_layer.png app/assets/hero.jpg
+Looping video, 8 s at 24 fps (H.264 MP4, or VP9 if the name ends in .webm). The hover and the
+blades repeat exactly, so the loop has no seam. Its first frame is the poster shown while it loads:
+    node tools/hero/render.js frames "w=2400&h=1350&ss=1.6&dist=13.6&tx=-1.0&ty=0.2&env=0.4&exp=0.82" --frames 192
+    python tools/hero/make_hero.py --video frames app/static/hero.mp4
+    python tools/hero/make_hero.py frames/f0000.png app/static/hero.jpg
 
-Needs numpy, scipy and Pillow (dev only; the app itself only reads the finished JPG).
+A single still: render.js without --frames writes one PNG; pass it to make_hero.py the same way.
+
+Needs numpy, scipy and Pillow, and ffmpeg for the video (dev only: the app only reads the files).
 """
 from __future__ import annotations
 
+import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
@@ -145,25 +152,53 @@ for i in range(len(levels) - 1):
     out = np.where(seg[..., None], mix(blurred[i], blurred[i + 1], w), out)
 out = np.where((want < levels[0])[..., None], blurred[0], out)
 
-# ---------------------------------------------------------------- drone
-if len(sys.argv) > 1 and sys.argv[1]:
-    layer = Image.open(sys.argv[1]).convert("RGBA").resize((W, H), Image.LANCZOS)
-    dl = np.asarray(layer, np.float32) / 255
-    a = dl[..., 3:4]
-    # light wrap: a little of the bright sky bleeds over the drone's edges
-    wrap = gaussian_filter(a[..., 0], 6)[..., None]
-    rgb = dl[..., :3] + (1 - wrap) * a * out * 0.18
-    out = out * (1 - a) + rgb * a
+# ---------------------------------------------------------------- drone and grade
+BG = out
+LUM = BG.mean(-1)
+BLOOM = np.stack([gaussian_filter(BG[..., k] * np.clip((LUM - 0.72) * 3, 0, 1), 40) for k in range(3)], -1)
+VIG = 1 - 0.45 * np.clip(np.sqrt(((U - 0.5) * 1.2) ** 2 + ((V - 0.42) * 1.1) ** 2) - 0.22, 0, 1) ** 1.4
+GRAIN = RNG.normal(0, 0.012, BG.shape).astype(np.float32)   # the same grain in every frame
 
-# ---------------------------------------------------------------- grade
-lum = out.mean(-1)
-bloom = np.stack([gaussian_filter(out[..., k] * np.clip((lum - 0.72) * 3, 0, 1), 40) for k in range(3)], -1)
-out = out + bloom * 0.35
-vig = 1 - 0.45 * np.clip(np.sqrt(((U - 0.5) * 1.2) ** 2 + ((V - 0.42) * 1.1) ** 2) - 0.22, 0, 1) ** 1.4
-out *= vig[..., None]
-out = mix(out, out * hexc("#FFE9D2") * 1.04, 0.5)          # warm evening tone
-out = out + RNG.normal(0, 0.012, out.shape).astype(np.float32)
-final = Image.fromarray((np.clip(out, 0, 1) ** (1 / 1.02) * 255).astype(np.uint8))
-dest = sys.argv[2] if len(sys.argv) > 2 else "hero.jpg"
-final.save(dest, quality=84, optimize=True, progressive=True)
-print("wrote", dest, final.size)
+
+def frame(layer_path: str | Path | None) -> Image.Image:
+    """Background + one drone layer (RGBA from render.js), graded like one photo."""
+    img = BG
+    if layer_path:
+        layer = Image.open(layer_path).convert("RGBA").resize((W, H), Image.LANCZOS)
+        dl = np.asarray(layer, np.float32) / 255
+        a = dl[..., 3:4]
+        # light wrap: a little of the bright sky bleeds over the drone's edges
+        wrap = gaussian_filter(a[..., 0], 6)[..., None]
+        rgb = dl[..., :3] + (1 - wrap) * a * BG * 0.18
+        img = BG * (1 - a) + rgb * a
+    img = (img + BLOOM * 0.35) * VIG[..., None]     # bloom comes from the bright sky behind
+    img = mix(img, img * hexc("#FFE9D2") * 1.04, 0.5)          # warm evening tone
+    img = img + GRAIN
+    return Image.fromarray((np.clip(img, 0, 1) ** (1 / 1.02) * 255).astype(np.uint8))
+
+
+def video(frames_dir: str, dest: str, fps: int = 24, size=(1920, 1080)):
+    files = sorted(Path(frames_dir).glob("f*.png"))
+    codec = (["-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "36", "-row-mt", "1", "-deadline", "good"]
+             if dest.endswith(".webm") else
+             ["-c:v", "libx264", "-preset", "slow", "-crf", "20", "-movflags", "+faststart"])
+    ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+                           "-s", f"{size[0]}x{size[1]}", "-r", str(fps), "-i", "-", *codec,
+                           "-pix_fmt", "yuv420p", "-an", dest], stdin=subprocess.PIPE)
+    for k, f in enumerate(files):
+        ff.stdin.write(frame(f).resize(size, Image.LANCZOS).tobytes())
+        if k % 24 == 0:
+            print("frame", k, "of", len(files))
+    ff.stdin.close()
+    ff.wait()
+    print("wrote", dest, f"{Path(dest).stat().st_size / 1e6:.1f} MB")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--video":
+        video(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "hero.mp4")
+    else:
+        dest = sys.argv[2] if len(sys.argv) > 2 else "hero.jpg"
+        final = frame(sys.argv[1] if len(sys.argv) > 1 else None)
+        final.save(dest, quality=84, optimize=True, progressive=True)
+        print("wrote", dest, final.size)

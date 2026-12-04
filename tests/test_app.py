@@ -17,13 +17,13 @@ VIEWS = ["mission", "twin", "drone", "farm", "evidence", "model", "hardware", "b
 
 
 def page(view: str, **state):
-    """Run one page on its own, with the shared sidebar, like app.py does."""
+    """Run one page on its own with the shared styles, like app.py does."""
     script = f"""
 import sys
 sys.path.insert(0, {str(ROOT)!r})
 from app import common as K
 from app.views import {view} as V
-K.style(); K.sidebar(); V.render()
+K.style(); V.render()
 """
     at = st_testing.AppTest.from_string(script, default_timeout=180)
     for k, v in state.items():

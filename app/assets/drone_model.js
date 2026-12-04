@@ -18,7 +18,7 @@ function kezekDrone(THREE, opt) {
   var M = {
     shell: std(0x161c1f, 0.42, 0.3),
     top: std(0x1d2427, 0.34, 0.35),
-    band: std(0x3d8a63, 0.45, 0.1),
+    band: std(0xee6a2e, 0.5, 0.05),
     carbon: std(0x141619, 0.42, 0.35),
     metal: std(0x6f7377, 0.3, 0.95),
     motor: std(0x1b1d20, 0.32, 0.85),

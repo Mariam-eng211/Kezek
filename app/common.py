@@ -30,11 +30,12 @@ N = 12
 TILE = 48          # px per cell in drawn maps (12 x 48 = 576 px)
 DEMO_SEED = 7      # the field closest to the median of E1 (Kezek 31.4% vs sweep 23.3%)
 
-# Palette: warm paper, near-black ink, earthy signal colours. Used by every chart and map.
+# Kezek palette (docs/BRAND.md): pine ink on steppe paper, apricot for the brand mark, and signal
+# colours for what the drones know. Used by every chart and map.
 C = {
-    "ink": "#161B1D", "muted": "#5E6467", "paper": "#F3F0EA", "panel": "#E9E4DB", "line": "#D3CCBF",
-    "brand": "#2E6B4F", "stress": "#C2562F", "likely": "#D9A23A", "healthy": "#5E9C59",
-    "drone": "#2F6DB5", "lost": "#8A8F93", "alert": "#B3261E", "sweep": "#7D8479", "ndvi": "#5B8DB8",
+    "ink": "#13261F", "muted": "#56655C", "paper": "#F1F3EC", "panel": "#E1E7DA", "line": "#C3CCBC",
+    "accent": "#EE6A2E", "brand": "#2B6A4C", "stress": "#C4472C", "likely": "#E3A33B", "healthy": "#4F9A5E",
+    "drone": "#2E63B0", "lost": "#8A918C", "alert": "#B3261E", "sweep": "#7C877F", "ndvi": "#5B8DB8",
 }
 RGB = {k: tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) for k, v in C.items()}
 
@@ -44,19 +45,27 @@ ASSETS = ROOT / "app" / "assets"
 
 # ------------------------------------------------------------------ look and feel
 # One typeface (Golos Text, see .streamlit/config.toml), big plain headings, thin rules instead of
-# boxes, pill buttons. No eyebrows, no shadows, no glass.
+# boxes, pill buttons, navigation in a top bar. No emoji or icons, no shadows, no glass.
 CSS = f"""
 <style>
   [data-testid="stMainMenu"], [data-testid="stAppDeployButton"], [data-testid="stDecoration"],
   [data-testid="stStatusWidget"], [data-testid="stHeaderActionElements"] {{display: none !important;}}
-  header[data-testid="stHeader"] {{background: transparent;}}
+  header[data-testid="stHeader"] {{background: {C['paper']}; border-bottom: 1px solid {C['line']};}}
   [data-testid="stElementContainer"]:has(style) {{display: none;}}
-  .block-container {{padding-top: 3.4rem; padding-bottom: 5rem; max-width: 1360px;}}
+  .block-container {{padding-top: 6rem; padding-bottom: 5rem; max-width: 1360px;}}
+  [data-testid="stHeaderLogo"] img, [data-testid="stLogo"] {{height: 1.7rem; max-height: 1.7rem;}}
+  [data-testid="stTopNavLink"] {{background: transparent !important; border-radius: 0 !important;}}
+  [data-testid="stTopNavLink"][aria-current="page"] {{box-shadow: inset 0 -2px 0 {C['accent']};}}
+  [data-testid="stTopNavLink"][aria-current="page"] p {{font-weight: 500;}}
   h1, h2, h3, h4 {{letter-spacing: -0.03em; font-weight: 500 !important; color: {C['ink']};}}
   h3 {{margin-top: 1.4rem;}}
   .kz-title {{font-size: clamp(2.5rem, 4.6vw, 3.8rem); font-weight: 500; letter-spacing: -0.045em;
              line-height: 1.0; margin: 0 0 .7rem 0; color: {C['ink']};}}
-  .kz-sub {{font-size: 1.15rem; color: {C['muted']}; max-width: 44rem; line-height: 1.5; margin: 0 0 1.6rem 0;}}
+  .kz-sub {{font-size: 1.3rem !important; color: {C['ink']}; max-width: 46rem; line-height: 1.4; margin: 0 0 .7rem 0;
+           letter-spacing: -0.015em;}}
+  .kz-intro {{font-size: 1.02rem !important; color: {C['muted']}; max-width: 46rem; line-height: 1.55; margin: 0 0 1.8rem 0;}}
+  .kz-demo {{display: inline-block; font-size: .8rem; color: {C['alert']}; border: 1px solid {C['alert']};
+            border-radius: 999px; padding: .1rem .7rem; margin: 0 0 1.2rem 0;}}
   .kz-lede {{font-size: 1.05rem; color: {C['muted']}; max-width: 46rem; line-height: 1.55;}}
   .kz-card {{border-top: 1px solid {C['ink']}; padding-top: .85rem; height: 100%;}}
   .kz-card h4 {{margin: 0 0 .35rem 0; font-size: 1.05rem; letter-spacing: -0.01em;}}
@@ -104,17 +113,57 @@ def style():
     st.markdown(CSS, unsafe_allow_html=True)
 
 
-def header(title: str, sub: str | None = None):
-    """Page title: one big line, at most one short line under it."""
-    html = f"<h1 class='kz-title'>{title}</h1>" + (f"<p class='kz-sub'>{sub}</p>" if sub else "")
-    st.markdown(html, unsafe_allow_html=True)
+def header(title: str, sub: str | None = None, intro: str | None = None,
+           field: bool = False, lang: bool = False):
+    """Page title, the page's question in one line, a short intro, and (on pages that use them)
+    a small Field / language button on the right instead of a sidebar."""
+    if field or lang:
+        left, right = st.columns([1, 0.2], vertical_alignment="top")
+        with right:
+            settings(field=field, lang=lang)
+    else:
+        left = st.container()
+    with left:
+        html = f"<h1 class='kz-title'>{title}</h1>"
+        html += f"<p class='kz-sub'>{sub}</p>" if sub else ""
+        html += f"<p class='kz-intro'>{intro}</p>" if intro else ""
+        st.markdown(html, unsafe_allow_html=True)
+    if get_scores()[1]:
+        st.markdown("<span class='kz-demo'>Demo data: fake scores, not for the deck</span>",
+                    unsafe_allow_html=True)
 
 
-@st.cache_resource
-def asset_data_uri(name: str, mime: str) -> str:
-    """A file from app/assets as a data: URI, so the page needs no static server."""
-    import base64
-    return f"data:{mime};base64," + base64.b64encode((ASSETS / name).read_bytes()).decode()
+def _copy(src: str, dst: str):
+    st.session_state[dst] = st.session_state[src]
+
+
+def settings(field: bool = True, lang: bool = False):
+    """Field number and report language. They live in session_state ("seed", "lang") so they keep
+    their value on pages that do not show the button."""
+    ss = st.session_state
+    ss.setdefault("seed", DEMO_SEED)
+    ss.setdefault("lang", "Русский")
+    label = f"Field {ss['seed']}" + (f" · {'RU' if ss['lang'] == 'Русский' else 'EN'}" if lang else "")
+    with st.popover(label, width="stretch", key="kz_settings"):
+        if field:
+            ss["_w_seed"] = ss["seed"]
+            st.number_input("Field", min_value=0, max_value=99, step=1, key="_w_seed",
+                            on_change=_copy, args=("_w_seed", "seed"),
+                            help="Each number builds a different 12 x 12 field from 144 held-out test "
+                                 "images. Field 7 is the demo field (closest to the median result).")
+        if lang:
+            ss["_w_lang"] = ss["lang"]
+            st.radio("Report language", ["Русский", "English"], key="_w_lang", horizontal=True,
+                     on_change=_copy, args=("_w_lang", "lang"))
+        _, n_thumbs = get_mosaic(ss["seed"])
+        if n_thumbs < N * N:
+            st.caption(f"Photos: {n_thumbs}/144 found in outputs/thumbs")
+        link = get_link()
+        if link is not None:
+            snap = link.snapshot()
+            alive = [d for d, s in snap["drones"].items() if s["alive"]]
+            st.caption(f"Hardware: {link.name}, boards alive: {alive or 'none'}, "
+                       f"link {'up' if snap['link_up'] else 'CUT'}")
 
 
 @st.cache_resource
@@ -350,8 +399,8 @@ def _font(size):
 
 
 def _priority_rgb(score: float) -> np.ndarray:
-    """AI priority as a warm overlay: pale sand (low) -> amber -> terracotta (high)."""
-    lo, mid, hi = np.array([239, 232, 214]), np.array(RGB["likely"]), np.array(RGB["stress"])
+    """AI priority as a warm overlay: pale sage (low) -> amber -> red-orange (high)."""
+    lo, mid, hi = np.array([234, 238, 227]), np.array(RGB["likely"]), np.array(RGB["stress"])
     s = float(np.clip(score, 0, 1))
     col = lo + (mid - lo) * (s / 0.6) if s < 0.6 else mid + (hi - mid) * ((s - 0.6) / 0.4)
     return col / 255.0
@@ -467,31 +516,9 @@ def set_link(link):
     st.session_state["hw_link"] = link
 
 
-# ------------------------------------------------------------------ sidebar
-def sidebar():
-    """Field picker, report language and any warnings, shown on every page."""
-    _, fake = get_scores()
-    with st.sidebar:
-        if "seed" not in st.session_state:
-            st.session_state["seed"] = DEMO_SEED
-        st.number_input("Field", min_value=0, max_value=99, step=1, key="seed",
-                        help="Each number builds a different 12 x 12 field from 144 held-out test "
-                             "images. Field 7 is the demo field (closest to the median result).")
-        st.radio("Report language", ["Русский", "English"], key="lang", horizontal=True)
-        if fake:
-            st.warning("Demo data (fake scores). Not for the deck.", icon=":material/science:")
-        _, n_thumbs = get_mosaic(st.session_state["seed"])
-        if n_thumbs < N * N:
-            st.caption(f"Photos: {n_thumbs}/144 found in outputs/thumbs")
-        link = get_link()
-        if link is not None:
-            snap = link.snapshot()
-            alive = [d for d, s in snap["drones"].items() if s["alive"]]
-            st.caption(f"Hardware: {link.name}, boards alive: {alive or 'none'}, "
-                       f"link {'up' if snap['link_up'] else 'CUT'}")
-
-
+# ------------------------------------------------------------------ settings
 def lang() -> str:
+    """Report language set with the Field button on the farmer dashboard: 'ru' or 'en'."""
     return "ru" if st.session_state.get("lang", "Русский") == "Русский" else "en"
 
 

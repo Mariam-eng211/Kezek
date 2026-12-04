@@ -3,20 +3,27 @@
 Start the app: `python -m streamlit run app/app.py` from the project folder (with `(.venv)` active). The browser
 opens at http://localhost:8501. Close it with Ctrl + C in the PowerShell window.
 
-## Sidebar (every page)
+## Top bar and the Field button
 
-| Control | What it does | What to say |
-|---|---|---|
-| Menu (Product / Proof / Build and business) | Switches pages | - |
-| **Field** (0-99) | Builds a 12 x 12 field from 144 held-out test photos. Same number = same field. **7 = demo field** (closest to the median) | "Each square is a real aerial photo the model never saw in training." |
-| **Report language** | Russian or English for the Farmer dashboard | - |
-| Warnings (only when something is off) | FAKE data, missing photos, hardware state when boards are connected | If it says FAKE, stop: the real `scores.csv` is missing |
+There is no sidebar. Every page has the Kezek logo and a menu bar at the top: the five main pages as
+links, then **Proof** and **Build and business** as small menus. On a phone the bar folds into a menu
+button.
+
+| Control | Where | What it does | What to say |
+|---|---|---|---|
+| Top bar | Every page | Switches pages | - |
+| **Field 7** button, then **Field** (0-99) | Top right of Mission control, Digital twin, Farmer dashboard | Builds a 12 x 12 field from 144 held-out test photos. Same number = same field. **7 = demo field** (closest to the median). The choice stays when you change page | "Each square is a real aerial photo the model never saw in training." |
+| **Report language** | Inside the Field button on the Farmer dashboard (shows RU or EN) | Russian or English for the Farmer dashboard | - |
+| Red "Demo data" label | Under the page title | Shown only when the real `scores.csv` is missing | If you see it, stop: the numbers are FAKE |
+| Photos / hardware lines | Inside the Field button | Missing photos, hardware state when boards are connected | - |
 
 ## 1. Overview
 
-A full-screen picture of a Kezek drone over a field, the line "Which plot to check first." and one
-button, **See it in action**: it opens Mission control and starts *Run both* straight away (it stops
-at 25%, as usual). The picture is a 3D render of our own drone model, not a photo.
+A full-screen video of a Kezek drone hovering over a field, the line "Which plot to check first." and
+one button, **See it in action**: it opens Mission control and starts *Run both* straight away (it stops
+at 25%, as usual). The video is an 8-second loop rendered from our own 3D drone model, not a recording.
+Below it: why Kezek (and what the name means), the three measured results, how it works, and links to
+the main pages.
 
 Scroll down for the measured numbers (read from `outputs/`, never typed): **E1 32% vs 23%**,
 **E2 97% vs 37%** (precision of the top-20% picks), **E3 94% vs 54%**. Then "How it works" in four
@@ -90,7 +97,7 @@ on drones they already own."*
 | **To-do list** (Top 5 / 10 / 20) | Confirmed problems first, then likely ones by AI priority, each with photo, priority, status, what was found and what to do |
 | **Download table (CSV)** / **printable report** | Files the operator can print or send by messenger |
 
-Language follows the sidebar (Русский / English). Say: *"This is what the agronomist opens on a
+Language: the Field button (Русский / English). Say: *"This is what the agronomist opens on a
 phone after the flight: a short list of plots to visit today, in Russian. The AI never diagnoses;
 it decides the order of visits."* If asked where farmers see it: the operator hosts this page on
 their laptop or server after each flight; no app to install; or prints the report.

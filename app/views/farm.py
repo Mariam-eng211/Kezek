@@ -49,8 +49,8 @@ def printable(df, field_no, pct, L, tpl) -> str:
         for r in df.itertuples() if r.status != "healthy")
     lab = tpl["labels"]
     return f"""<!doctype html><html><head><meta charset="utf-8"><title>Kezek {T('title')}</title>
-<style>body{{font-family:Arial,sans-serif;margin:32px;color:#1E2B22}}table{{border-collapse:collapse;width:100%}}
-td,th{{border:1px solid #ccc;padding:6px 8px;text-align:left;font-size:13px}}th{{background:#ECE8DD}}</style></head>
+<style>body{{font-family:Arial,sans-serif;margin:32px;color:#13261F}}table{{border-collapse:collapse;width:100%}}
+td,th{{border:1px solid #ccc;padding:6px 8px;text-align:left;font-size:13px}}th{{background:#E1E7DA}}</style></head>
 <body><h1>Kezek · {T('title')} #{field_no}</h1><p>{T('subtitle')} · {K.now_str()} · {pct}%</p>
 <table><tr><th>{lab['cell'][L]}</th><th>{lab['priority'][L]} ({lab['rank'][L]})</th><th>{lab['status'][L]}</th>
 <th>{lab['problem'][L]}</th><th>{lab['action'][L]}</th></tr>{rows}</table>
@@ -67,9 +67,12 @@ def render():
     res = kezek_run(seed)
     ts = K.get_t_sweep(seed)
 
-    K.header(f"{T('title')} #{seed}", T('subtitle') + (
-        ". The map, the plots to visit today, and what each drone confirmed." if L == "en" else
-        ". Карта поля, участки на сегодня и что подтвердил каждый дрон."))
+    K.header(f"{T('title')} #{seed}", T('subtitle'),
+             "This is the screen the cooperative's agronomist opens after a flight: a map of the field, "
+             "the plots to visit today, and what each drone confirmed. Language: the Field button."
+             if L == "en" else
+             "Этот экран агроном кооператива открывает после полёта: карта поля, участки на сегодня "
+             "и что подтвердил каждый дрон. Язык: кнопка Field.", field=True, lang=True)
     pct = st.select_slider(T("flight_time"), options=sorted({10, 25, 50, 75, 100, round(100 * res.t_end / ts)}),
                            value=25, key="farm_pct",
                            help="How long the drones flew before this report. 25% is a short morning "
@@ -90,7 +93,7 @@ def render():
     with left:
         st.image(K.farm_map(seed, res, t), width="stretch")
         K.legend([(K.C["stress"], tpl["legend"]["stress"][L]), (K.C["likely"], tpl["legend"]["likely"][L]),
-                  (K.C["healthy"], tpl["legend"]["healthy"][L]), ("#E4E1D8", tpl["legend"]["open"][L])])
+                  (K.C["healthy"], tpl["legend"]["healthy"][L]), ("#E2E6DD", tpl["legend"]["open"][L])])
         kinds = df[df["status"] == "stress"]["problem"].value_counts()
         if len(kinds):
             st.markdown(f"**{T('types_title')}**")

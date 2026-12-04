@@ -53,19 +53,49 @@
   var d = kezekDrone(THREE, { spin: true });
   var drone = d.group;
   drone.rotation.order = 'YZX';
-  drone.rotation.y = +(q.get('yaw') || -2.25);
-  drone.rotation.z = +(q.get('pitch') || -0.12);
-  drone.rotation.x = +(q.get('roll') || 0.05);
-  d.props.forEach(function (p, i) { p.group.rotation.y = i * 0.9 + 0.3; });
+  var base = { yaw: +(q.get('yaw') || -2.25), pitch: +(q.get('pitch') || -0.12), roll: +(q.get('roll') || 0.05) };
   var envI = +(q.get('env') || 0.55);
   drone.traverse(function (o) { if (o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = envI; });
+
+  /* Motion blur for the blades: each blade gets ten fainter copies trailing behind it. */
+  d.props.forEach(function (p) {
+    p.group.children.slice().forEach(function (holder) {
+      if (!holder.isGroup) return;
+      for (var k = 1; k <= 10; k++) {
+        var ghost = holder.clone(true), op = 0.55 * 0.42 * (1 - k / 11);
+        ghost.rotation.y = holder.rotation.y - p.dir * 0.055 * k;
+        ghost.traverse(function (o) {
+          if (o.isMesh) { o.material = o.material.clone(); o.material.opacity = op; o.material.depthWrite = false; }
+        });
+        p.group.add(ghost);
+      }
+    });
+  });
   scene.add(drone);
 
   var cam = new THREE.PerspectiveCamera(+(q.get('fov') || 24), W / H, 0.1, 200);
   var tx = +(q.get('tx') || -1.05), ty = +(q.get('ty') || 0.1), dist = +(q.get('dist') || 10.5);
   cam.position.set(tx, ty + (+(q.get('camy') || 1.8)), dist);
   cam.lookAt(tx, ty, 0);
-  renderer.render(scene, cam);
-  window.__png = canvas.toDataURL('image/png');
+
+  /* Pose at frame i of n: a slow hover that loops exactly (every term repeats after n frames).
+     n = 0 renders the still pose used before the animation existed. */
+  function pose(i, n) {
+    var a = n ? 2 * Math.PI * i / n : 0, s = n ? 1 : 0;
+    drone.position.set(s * (0.10 * Math.sin(a) + 0.03 * Math.sin(2 * a + 1.1)),
+                       s * (0.16 * Math.sin(a + 0.6) + 0.04 * Math.sin(3 * a)),
+                       s * (0.08 * Math.sin(a + 2.0)));
+    drone.rotation.y = base.yaw + s * 0.035 * Math.sin(a + 0.3);
+    drone.rotation.z = base.pitch + s * (0.018 * Math.sin(a + 2.4) + 0.006 * Math.sin(2 * a));
+    drone.rotation.x = base.roll - s * 0.03 * Math.cos(a);   // banks into the sideways drift
+    var step = n ? Math.PI * 50 / n : 0;   // blade turn per frame (about 47 deg at n = 192); repeats after n frames
+    d.props.forEach(function (p, k) { p.group.rotation.y = k * 0.9 + 0.3 + p.dir * step * i; });
+  }
+  window.kzFrame = function (i, n) {
+    pose(i, n);
+    renderer.render(scene, cam);
+    return canvas.toDataURL('image/png');
+  };
+  window.__png = window.kzFrame(0, 0);
 })();
 </script>
