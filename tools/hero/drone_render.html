@@ -1,0 +1,101 @@
+<!doctype html>
+<!-- Renders the Kezek drone on a transparent background for the Overview hero image.
+     Used by tools/hero/render.js; see tools/hero/README.md. -->
+<meta charset="utf-8">
+<style>html,body{margin:0;background:transparent}canvas{display:block}</style>
+<canvas id="c"></canvas>
+<script src="../../app/assets/three.min.js"></script>
+<script src="../../app/assets/drone_model.js"></script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var W = +(q.get('w') || 2400), H = +(q.get('h') || 1350), SS = +(q.get('ss') || 2);
+  var canvas = document.getElementById('c');
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(SS);
+  renderer.setSize(W, H, false);
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = +(q.get('exp') || 0.95);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  var scene = new THREE.Scene();
+
+  /* Environment for reflections: a warm evening sky dome with the sun low behind the drone. */
+  var env = new THREE.Scene();
+  var geo = new THREE.SphereGeometry(50, 64, 32), pos = geo.attributes.position, cols = [];
+  var sunDir = new THREE.Vector3(-0.55, 0.18, -0.8).normalize(), v = new THREE.Vector3(), c = new THREE.Color();
+  var top = new THREE.Color(0x7d8797), hor = new THREE.Color(0xf3c597), gnd = new THREE.Color(0x2e2a22), sun = new THREE.Color(0xfff0d8);
+  for (var i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).normalize();
+    if (v.y >= 0) c.copy(hor).lerp(top, Math.pow(v.y, 0.6)); else c.copy(hor).lerp(gnd, Math.min(1, -v.y * 4));
+    var s = Math.max(0, v.dot(sunDir)); c.lerp(sun, Math.pow(s, 24) * 0.9);
+    cols.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  env.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  var pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(env, 0.03).texture;
+
+  var keyL = new THREE.DirectionalLight(0xffc48a, +(q.get("key") || 3.6));          // low sun, behind-left: rim light
+  keyL.position.copy(sunDir).multiplyScalar(20);
+  keyL.castShadow = true;
+  keyL.shadow.mapSize.set(4096, 4096);
+  keyL.shadow.camera.left = -5; keyL.shadow.camera.right = 5; keyL.shadow.camera.top = 5; keyL.shadow.camera.bottom = -5;
+  keyL.shadow.bias = -0.0008; keyL.shadow.normalBias = 0.06; keyL.shadow.radius = 3;
+  scene.add(keyL);
+  var fill = new THREE.DirectionalLight(0xb9c6d6, +(q.get("fill") || 0.25)); fill.position.set(6, 1.5, 9); scene.add(fill);
+  var under = new THREE.DirectionalLight(0xc9905e, 0.35); under.position.set(0, -6, 3); scene.add(under);
+  scene.add(new THREE.HemisphereLight(0xf0cfae, 0x2b2820, 0.3));
+
+  var d = kezekDrone(THREE, { spin: true });
+  var drone = d.group;
+  drone.rotation.order = 'YZX';
+  var base = { yaw: +(q.get('yaw') || -2.25), pitch: +(q.get('pitch') || -0.12), roll: +(q.get('roll') || 0.05) };
+  var envI = +(q.get('env') || 0.55);
+  drone.traverse(function (o) { if (o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = envI; });
+
+  /* Motion blur for the blades: each blade gets ten fainter copies trailing behind it. */
+  d.props.forEach(function (p) {
+    p.group.children.slice().forEach(function (holder) {
+      if (!holder.isGroup) return;
+      for (var k = 1; k <= 10; k++) {
+        var ghost = holder.clone(true), op = 0.55 * 0.42 * (1 - k / 11);
+        ghost.rotation.y = holder.rotation.y - p.dir * 0.055 * k;
+        ghost.traverse(function (o) {
+          if (o.isMesh) { o.material = o.material.clone(); o.material.opacity = op; o.material.depthWrite = false; }
+        });
+        p.group.add(ghost);
+      }
+    });
+  });
+  scene.add(drone);
+
+  var cam = new THREE.PerspectiveCamera(+(q.get('fov') || 24), W / H, 0.1, 200);
+  var tx = +(q.get('tx') || -1.05), ty = +(q.get('ty') || 0.1), dist = +(q.get('dist') || 10.5);
+  cam.position.set(tx, ty + (+(q.get('camy') || 1.8)), dist);
+  cam.lookAt(tx, ty, 0);
+
+  /* Pose at frame i of n: a slow hover that loops exactly (every term repeats after n frames).
+     n = 0 renders the still pose used before the animation existed. */
+  function pose(i, n) {
+    var a = n ? 2 * Math.PI * i / n : 0, s = n ? 1 : 0;
+    drone.position.set(s * (0.10 * Math.sin(a) + 0.03 * Math.sin(2 * a + 1.1)),
+                       s * (0.16 * Math.sin(a + 0.6) + 0.04 * Math.sin(3 * a)),
+                       s * (0.08 * Math.sin(a + 2.0)));
+    drone.rotation.y = base.yaw + s * 0.035 * Math.sin(a + 0.3);
+    drone.rotation.z = base.pitch + s * (0.018 * Math.sin(a + 2.4) + 0.006 * Math.sin(2 * a));
+    drone.rotation.x = base.roll - s * 0.03 * Math.cos(a);   // banks into the sideways drift
+    var step = n ? Math.PI * 50 / n : 0;   // blade turn per frame (about 47 deg at n = 192); repeats after n frames
+    d.props.forEach(function (p, k) { p.group.rotation.y = k * 0.9 + 0.3 + p.dir * step * i; });
+  }
+  window.kzFrame = function (i, n) {
+    pose(i, n);
+    renderer.render(scene, cam);
+    return canvas.toDataURL('image/png');
+  };
+  window.__png = window.kzFrame(0, 0);
+})();
+</script>

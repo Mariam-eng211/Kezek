@@ -183,7 +183,7 @@ mesh radio; the ESP32 boards show one real message type (the heartbeat).
 
 | File | Role |
 |---|---|
-| `app/app.py` | Navigation (the sidebar menu) and page list |
+| `app/app.py` | Navigation (the top bar), logo and page list |
 | `app/common.py` | Shared: loads `scores.csv`, builds fields, draws maps, reads result files, colours, hardware link |
 | `app/views/*.py` | One file per page, each with a `render()` function |
 | `app/templates.yaml` | Every farmer-facing sentence, Russian and English |

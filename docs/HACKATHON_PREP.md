@@ -18,8 +18,8 @@ Expect **all tests passed**. `pip install` adds plotly, scikit-learn and pyseria
 `scores.csv`, `scores_detail.csv`, the whole `thumbs` folder, `e2_*.csv`, `e2_report_*.md`,
 and `timing.txt` once T2 has measured it.
 
-**3. Check the app:** `streamlit run app/app.py`. In the sidebar: no FAKE warning, and no
-"Photos: 0/144" line (photos found). Click through all 9 pages.
+**3. Check the app:** `streamlit run app/app.py`. No red "Demo data" label under the page
+titles, and no "Photos: 0/144" line inside the Field button (photos found). Click through all 9 pages.
 
 **4. T2, today:** on T2's laptop, inside an up-to-date clone of the repo (so files are tagged with the
 commit), with the dataset in `data/av2017`:
@@ -78,7 +78,7 @@ Licence rule: **do not upload it publicly** (it shows dataset photos). Keep it o
 
 | Video time | Do this | Must be visible |
 |---|---|---|
-| 0:00-0:13 | Hover over the grid | Photos of the field (caption from the sidebar: held-out test images) |
+| 0:00-0:13 | Hover over the grid | Photos of the field (held-out test images) |
 | 0:13-0:28 | Toggle **Show AI priority layer** off, then on | The overlay appearing; open The AI model page's speed box briefly if timing is measured |
 | 0:28-0:58 | **Run both**, wait for the pause | Both counters readable at 25% (20/86 vs 27/86) |
 | 0:58-1:38 | Scenario **Ground link lost** -> **Run both** -> **Continue** | Red banner, central-only drones holding, hybrid continuing |
