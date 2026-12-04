@@ -23,7 +23,7 @@ if "app" in sys.modules and not hasattr(sys.modules["app"], "__path__"):
 import streamlit as st  # noqa: E402
 
 from app import common as K  # noqa: E402
-from app.views import (business, drone, evidence, farm, hardware, limits, mission, model,  # noqa: E402
+from app.views import (business, drone, evidence, farm, hardware, how, limits, mission, model,  # noqa: E402
                        overview, twin)
 
 STATIC = ROOT / "app" / "static"
@@ -33,6 +33,7 @@ st.logo(str(STATIC / "kezek-logo.svg"), size="large")
 
 PAGES = {
     "Overview": st.Page(overview.render, title="Overview", url_path="overview", default=True),
+    "How it works": st.Page(how.render, title="How it works", url_path="how"),
     "Mission control": st.Page(mission.render, title="Mission control", url_path="mission"),
     "Digital twin": st.Page(twin.render, title="Digital twin", url_path="twin"),
     "The drone": st.Page(drone.render, title="The drone", url_path="drone"),
@@ -48,8 +49,8 @@ st.session_state["_pages"] = PAGES
 # Navigation sits in a bar at the top of every page: the main pages as links, the rest in two menus.
 # On a phone Streamlit folds the bar into a menu button.
 nav = st.navigation({
-    "": [PAGES["Overview"], PAGES["Mission control"], PAGES["Digital twin"], PAGES["The drone"],
-         PAGES["Farmer dashboard"]],
+    "": [PAGES["Overview"], PAGES["How it works"], PAGES["Mission control"], PAGES["Digital twin"],
+         PAGES["The drone"], PAGES["Farmer dashboard"]],
     "Proof": [PAGES["Evidence"], PAGES["AI model"]],
     "Build and business": [PAGES["Hardware"], PAGES["Business"], PAGES["Limits"]],
 }, position="top")

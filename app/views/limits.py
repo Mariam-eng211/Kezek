@@ -17,6 +17,7 @@ def render():
     st.dataframe(pd.DataFrame([
         {"Part": "Aerial photos and labels", "Status": "Real", "Detail": "Agriculture-Vision (CVPR 2020), US farms, aircraft imagery. Not satellite."},
         {"Part": "AI scores", "Status": "Real", "Detail": "Trained and tested on different fields; test scored once."},
+        {"Part": "Kezek drone", "Status": "Designed, not built", "Detail": "3D design and parts list ($610-880, our estimate). First drones after the hackathon."},
         {"Part": "Drones flying", "Status": "Simulated", "Detail": "Grid simulator; time = share of a full sweep, not minutes."},
         {"Part": "Drone-to-drone radio", "Status": "Simulated", "Detail": "Assumed perfect: no range limits or lost messages."},
         {"Part": "Heartbeat and link loss", "Status": "Simulated + real ESP32 stand-in", "Detail": "Two ESP32 boards send a real ESP-NOW heartbeat."},
@@ -28,6 +29,7 @@ def render():
     st.markdown("### How we talk about it")
     st.dataframe(pd.DataFrame([
         ("Our drones autonomously inspect fields", "Simulated drones in a laptop simulation"),
+        ("We built our drone", "We designed our drone; this demo is its digital twin"),
         ("We use satellite imagery", "Aerial imagery captured by aircraft; satellite is a roadmap item"),
         ("Our AI detects crop disease", "It flags likely drying, weeds or nutrient problems for a person to verify"),
         ("Our model is 95% accurate", "AUC 0.84 and 97% precision in the top 20%, on held-out fields"),

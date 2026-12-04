@@ -1,7 +1,8 @@
 # Hardware: the two ESP32 boards, and how real drones would connect
 
-Say this on stage, every time: **"These boards are a radio stand-in, not flight hardware. Real Kezek
-drones need a flight controller, GPS and a camera; we built the brain, not the airframe."**
+Say this on stage, every time: **"These boards are a radio stand-in, not flight hardware. We design
+our own Kezek drones, with a flight controller, GPS, camera and our computer on board. Today you see
+them as a digital twin; we build the first ones after the hackathon."**
 
 ## 1. What the boards do
 
@@ -99,8 +100,9 @@ One JSON object per line on USB serial (115200 baud). Over the air, the boards s
 | Telemetry radio | Long-range telemetry link to the ground | The "ground link" that can drop |
 | Ground station | Operator laptop running this app | Mission start, live digital twin, farmer report |
 
-Our own parts estimate: $610-880 per drone (team BOM, not quotes). The business plan avoids this:
-operators run Kezek on drones they already own.
+Our own parts estimate: $610-880 per drone (team BOM, not quotes). Kezek pays for and owns the
+drones and sells inspections per hectare, so a cooperative never buys one. Later, operators can buy
+or lease Kezek drones with a software licence.
 
 ### How the app would talk to drones
 1. **Survey:** a fast first flight photographs every plot (or satellite pre-screening later).

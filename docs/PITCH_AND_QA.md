@@ -14,11 +14,11 @@ repeat the lines below.
 | 0:00 | 1 Title | "Kezek means 'turn' or 'queue' in Kyrgyz. We decide which plot gets checked first." |
 | 0:10 | 2 Problem | "About a million small family farms in Kyrgyzstan, 2.7 hectares on average (FAO). A cooperative manages many small plots. Walking them all takes days, so drying, weeds and nutrient problems are found late." + one interview quote |
 | 0:35 | 3 How it works | "One aerial photo per plot. A small AI model ranks every plot. Drones check the most suspicious plots first, and coordinate among themselves." |
-| 0:55 | 4 The drone | "What a Kezek drone carries, and what we built today: the brain, not the airframe." |
+| 0:55 | 4 The drone | "This is our drone. We build the drone and its software. Today you see it as a digital twin." |
 | 1:10 | 5 Live demo (switch to the app, 3 min, section 2) | The slide lists what to watch: 20 vs 27, 46 vs 82, 69 vs 74 |
 | 4:10 | 6 Results | "Over 20 held-out fields: 32% vs 23% at a quarter of the mission. 97% of the AI's top picks are real problems." |
 | 4:20 | 7 When things break | "When the link drops: 94% vs 54%. If a drone is lost, the others take over: 85%." |
-| 4:30 | 8 Business | "Operators already fly drones for spraying. They run Kezek on drones they own; cooperatives pay per hectare." |
+| 4:30 | 8 Business | "Kezek owns and flies the drones. Cooperatives pay per hectare per season, and never buy a drone." |
 | 4:45 | 9 Limits, scaling and ask | "Simulated drones, US data, no permits yet. Next: a pilot with one operator and one cooperative. We're looking for an operator, local images and a cooperative." |
 | 4:58 | 10 Sources | Leave it up during questions |
 | Q&A | 11-12 Backup | Show only if asked |
@@ -102,22 +102,27 @@ same run" and play the backup video.
 20. **What do the ESP32s do?** A real radio heartbeat between two boards (ESP-NOW). Unplug the
     drone board: Drone 2 is lost in the simulation at that moment. They are not flight hardware.
 21. **What would a drone cost?** Our own parts estimate is $610-880 per drone (our BOM, not quotes).
-    But the business model uses drones operators already own.
+    Kezek pays for the drones; the per-hectare fee pays them back over several seasons.
+21a. **Did you build the drone?** Not yet. We designed it (3D model, parts list) and built the
+    software and the radio stand-in. This demo is its digital twin; the first drones come after the
+    hackathon, paid for by a grant and a paid pilot season.
 
 ### Business
-22. **Who pays?** Cooperatives pay per hectare per season; operators run it on drones they own;
-    Kezek takes a software fee. This is our assumption until interviews confirm it ([k] of [n] said...).
+22. **Who pays?** Cooperatives pay per hectare per season; Kezek's own drones and a certified pilot
+    fly the inspections. Later, operators buy or lease Kezek drones and pay a software licence. This is
+    our assumption until interviews confirm it ([k] of [n] said...).
 23. **Competitors?** Free satellite maps (coarse for 2-3 ha plots, clouds), walking the fields, drone
     makers and mapping software (they sell hardware and maps). Agrodrone.kg sprays (1,200 KGS/ha)
     and lists no inspection: a partner. We found no local service that does this; we can't rule
     one out.
 24. **How much does it save?** We have not measured savings. Finding stress sooner is how savings
     would happen; the pilot measures it.
-25. **How do you scale?** Pilot -> retrain on local data -> real drones with on-board planner ->
-    more operators and satellite pre-screening -> neighbouring countries. Software scales; operators
-    bring the drones.
+25. **How do you scale?** First Kezek drones -> pilot with one cooperative -> retrain on local data
+    -> more cooperatives, drones sold or leased to operators, satellite pre-screening -> neighbouring
+    countries.
 26. **Is it legal?** Real flights need registered drones, certified operators and flight approval
-    (draft civil aviation rules, Dec 2025 / Apr 2026). That's why we partner with a licensed operator.
+    (draft civil aviation rules, Dec 2025 / Apr 2026). We register our drones and fly with certified
+    pilots: our own, or a licensed partner's.
 27. **Data privacy?** Everything runs offline on the operator's laptop; no cloud. Photos stay with
     the cooperative.
 28. **Why is it better than existing solutions?** It answers a different question: not "what does my

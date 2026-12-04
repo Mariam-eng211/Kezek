@@ -202,14 +202,15 @@ def viewer_html() -> str:
 
 def render():
     K.style()
-    K.header("The drone", "What a Kezek inspection drone would carry. We built the software; "
-             "the airframe is the next step.")
+    K.header("The drone", "What a Kezek inspection drone carries. We design our own drones; "
+             "at this hackathon it flies as a digital twin.")
     components.html(viewer_html(), height=560)
 
     st.markdown("### Parts")
     st.dataframe(pd.DataFrame(HARDWARE, columns=["Part", "Example", "Job"]), hide_index=True, width="stretch")
-    st.caption("Our own parts estimate: $610-880 per drone (team list, not supplier quotes). Operators run Kezek "
-               "on drones they already own, so a cooperative buys no hardware.")
+    st.caption("Our own parts estimate: $610-880 per drone (team list, not supplier quotes). Kezek builds and "
+               "owns the drones and flies inspections as a service, so a cooperative buys no drone. We build "
+               "the first ones after the hackathon.")
 
     c1, c2 = st.columns(2, gap="large")
     with c1:
@@ -218,7 +219,7 @@ def render():
                     "a second over ESP-NOW; the **ground board** passes it to this app over USB. Unplug the drone "
                     "board and Drone 2 is lost in the simulation; press BOOT and the ground link is cut.")
         if "_pages" in st.session_state:
-            st.page_link(st.session_state["_pages"]["Hardware"], label="Hardware link →")
+            st.page_link(st.session_state["_pages"]["Hardware"], label="Open Hardware link")
     with c2:
         st.markdown("### How it would connect")
         st.markdown("""
