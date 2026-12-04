@@ -11,8 +11,8 @@ ORDER_COLOURS = {"Row sweep": K.C["sweep"], "NDVI order": K.C["ndvi"]}
 
 
 def _layout(fig, height=420, ytitle="", xtitle=""):
-    fig.update_layout(height=height, margin=dict(l=10, r=10, t=30, b=10), paper_bgcolor="white",
-                      plot_bgcolor="white", font=dict(color=K.C["ink"], size=13),
+    fig.update_layout(height=height, margin=dict(l=10, r=10, t=30, b=10), paper_bgcolor="rgba(0,0,0,0)",
+                      plot_bgcolor="rgba(0,0,0,0)", font=dict(color=K.C["ink"], size=13),
                       legend=dict(orientation="h", y=-0.18), hovermode="x unified")
     fig.update_xaxes(title=xtitle, gridcolor="#EEE", zeroline=False)
     fig.update_yaxes(title=ytitle, gridcolor="#EEE", zeroline=False)
@@ -43,10 +43,9 @@ def render():
     K.style()
     cfg = K.get_cfg()
     H = K.headline_numbers()
-    K.eyebrow("Evidence")
-    st.markdown("## What we measured, on fields the model never saw")
-    K.lede("Every number on this page is read from the experiment files in <code>outputs/</code>. "
-           "File names carry the code version (commit), so each number can be traced to the code that made it.")
+    K.header("Evidence", "What we measured, on fields the model never saw.",
+             "Every number on this page is read from the experiment files in <code>outputs/</code>. "
+             "File names carry the code version (commit), so each number can be traced to the code that made it.")
 
     # ---------------- E1
     st.markdown("### E1 · Does AI ordering find stressed plots sooner?")
@@ -111,7 +110,7 @@ def render():
         st.caption(note + f"Source: `{e2['file']}`" + (f", `{rep['file']}`" if rep else "")
                    + (" · FAKE" if e2["fake"] else ""))
         if "nogit" in e2["file"]:
-            st.caption(":material/warning: This E2 file is not tied to a commit. Re-run "
+            st.caption("This E2 file is not tied to a commit. Re-run "
                        "`python scripts/make_scores.py` inside the repo before the freeze.")
 
     # ---------------- E3

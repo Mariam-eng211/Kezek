@@ -31,19 +31,18 @@ def render():
     df, fake = K.get_scores()
     rep = K.e2_report()
     H = K.headline_numbers()
-    K.eyebrow("The AI")
-    st.markdown("## A small, fast model that ranks plots by how likely they are stressed")
-    K.lede("The model looks at one aerial photo of one plot and outputs a number from 0 to 1. "
-           "It does not fly anything and it does not diagnose. It only decides the order in which "
-           "drones check plots.")
+    K.header("The AI model", "A small, fast model that ranks plots by how likely they are stressed.",
+             "The model looks at one aerial photo of one plot and outputs a number from 0 to 1. "
+             "It does not fly anything and it does not diagnose. It only decides the order in which "
+             "drones check plots.")
 
     st.graphviz_chart("""
 digraph {
-  rankdir=LR; bgcolor="transparent"; node [shape=box, style="rounded,filled", fillcolor="#FFFFFF",
-  color="#D9D3C4", fontname="Helvetica", fontsize=11, margin="0.15,0.08"]; edge [color="#5D6B60"];
+  rankdir=LR; bgcolor="transparent"; node [shape=box, style="rounded", color="#13261F", penwidth=1.2,
+  fontname="Helvetica", fontsize=11, fontcolor="#13261F", margin="0.18,0.1"]; edge [color="#56655C"];
   photo [label="Aerial photo of a plot\\n(red, green, blue,\\nnear-infrared)"];
   feats [label="15 numbers per photo\\n(colour, NDVI, texture)"];
-  model [label="Gradient-boosting model\\n(HistGradientBoosting)", fillcolor="#E6F0EA"];
+  model [label="Gradient-boosting model\\n(HistGradientBoosting)", style="rounded,filled", fillcolor="#13261F", fontcolor="#F1F3EC"];
   score [label="Score 0-1\\n= check-first priority"];
   plan  [label="Planner:\\nscore / (1 + distance)"];
   drone [label="Drones verify\\nhighest first"];
@@ -83,8 +82,8 @@ digraph {
             fx, fy = roc(y, test[col].to_numpy())
             fig.add_trace(go.Scatter(x=fx, y=fy, name=name, line=dict(color=colour, width=3)))
         fig.add_trace(go.Scatter(x=[0, 1], y=[0, 1], name="Coin flip", line=dict(color="#AAA", dash="dot")))
-        fig.update_layout(height=360, margin=dict(l=10, r=10, t=30, b=10), paper_bgcolor="white",
-                          plot_bgcolor="white", title="ROC curve (computed live from scores.csv)",
+        fig.update_layout(height=360, margin=dict(l=10, r=10, t=30, b=10), paper_bgcolor="rgba(0,0,0,0)",
+                          plot_bgcolor="rgba(0,0,0,0)", title="ROC curve (computed live from scores.csv)",
                           legend=dict(orientation="h", y=-0.2))
         fig.update_xaxes(title="Healthy plots flagged (false alarms)", gridcolor="#EEE")
         fig.update_yaxes(title="Stressed plots caught", gridcolor="#EEE")
@@ -95,7 +94,7 @@ digraph {
             fig.add_trace(go.Histogram(x=test.loc[test["label"] == lab, "score_model"], name=name,
                                        marker_color=colour, opacity=0.7, nbinsx=25))
         fig.update_layout(barmode="overlay", height=360, margin=dict(l=10, r=10, t=30, b=10),
-                          paper_bgcolor="white", plot_bgcolor="white", title="AI scores on test plots",
+                          paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", title="AI scores on test plots",
                           legend=dict(orientation="h", y=-0.2))
         fig.update_xaxes(title="AI score (rank-scaled, 1 = check first)", gridcolor="#EEE")
         fig.update_yaxes(title="Plots", gridcolor="#EEE")
@@ -109,11 +108,11 @@ digraph {
     st.markdown("### Speed and size")
     timing = K.model_timing()
     if timing:
-        st.success(f"Measured by `scripts/time_model.py`: {timing}", icon=":material/timer:")
+        st.success(f"Measured by `scripts/time_model.py`: {timing}")
     else:
         st.info("Not measured on this laptop yet. T2 runs `python scripts/time_model.py --data data/av2017`, "
                 "which writes `outputs/timing.txt` (milliseconds per plot and the model file size). "
-                "Say the measured number on stage, never a guess.", icon=":material/timer:")
+                "Say the measured number on stage, never a guess.")
 
     st.markdown("### Why this model and not a big neural network")
     a, b, c = st.columns(3)

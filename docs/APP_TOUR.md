@@ -1,23 +1,33 @@
 # App tour: every page, every control, and what to say
 
-Start the app: `streamlit run app/app.py` from the project folder (with `(.venv)` active). The browser
+Start the app: `python -m streamlit run app/app.py` from the project folder (with `(.venv)` active). The browser
 opens at http://localhost:8501. Close it with Ctrl + C in the PowerShell window.
 
-## Sidebar (every page)
+## Top bar and the Field button
 
-| Control | What it does | What to say |
-|---|---|---|
-| Menu (Product / Proof / Build and business) | Switches pages | - |
-| **KEZEK** wordmark | Brand | - |
-| **Field** (0-99) | Builds a 12 x 12 field from 144 held-out test photos. Same number = same field. **7 = demo field** (closest to the median) | "Each square is a real aerial photo the model never saw in training." |
-| **Report language** | Russian or English for the Farmer dashboard | - |
-| Status lines | Data source (real or FAKE), photos found, hardware state | If it says FAKE, stop: the real `scores.csv` is missing |
+There is no sidebar. Every page has the Kezek logo and a menu bar at the top: the five main pages as
+links, then **Proof** and **Build and business** as small menus. On a phone the bar folds into a menu
+button.
+
+| Control | Where | What it does | What to say |
+|---|---|---|---|
+| Top bar | Every page | Switches pages | - |
+| **Field 7** button, then **Field** (0-99) | Top right of Mission control, Digital twin, Farmer dashboard | Builds a 12 x 12 field from 144 held-out test photos. Same number = same field. **7 = demo field** (closest to the median). The choice stays when you change page | "Each square is a real aerial photo the model never saw in training." |
+| **Report language** | Inside the Field button on the Farmer dashboard (shows RU or EN) | Russian or English for the Farmer dashboard | - |
+| Red "Demo data" label | Under the page title | Shown only when the real `scores.csv` is missing | If you see it, stop: the numbers are FAKE |
+| Photos / hardware lines | Inside the Field button | Missing photos, hardware state when boards are connected | - |
 
 ## 1. Overview
 
-Three cards with the measured numbers (read from `outputs/`, never typed): **E1 32% vs 23%**,
+A full-screen video of a Kezek drone hovering over a field, the line "Which plot to check first." and
+one button, **See it in action**: it opens Mission control and starts *Run both* straight away (it stops
+at 25%, as usual). The video is an 8-second loop rendered from our own 3D drone model, not a recording.
+Below it: why Kezek (and what the name means), the three measured results, how it works, and links to
+the main pages.
+
+Scroll down for the measured numbers (read from `outputs/`, never typed): **E1 32% vs 23%**,
 **E2 97% vs 37%** (precision of the top-20% picks), **E3 94% vs 54%**. Then "How it works" in four
-steps, links to the main pages, and a box saying what is real and what is simulated.
+steps, links to the main pages, and a line saying what is real and what is simulated.
 
 Say: *"A cooperative manages dozens of small plots. Walking all of them takes days, so problems are
 found late. Kezek decides which plot gets checked first."*
@@ -45,7 +55,7 @@ Say, at the pause (seed 7): *"Same three drones, same field, same time. The swee
 stressed plots; Kezek found 27, a third more."* After link loss: *"Central-only stops and waits.
 Our drones split the remaining plots among themselves and keep going."*
 
-## 3. Digital twin (3D)
+## 3. Digital twin
 
 | Control | What it does |
 |---|---|
@@ -65,6 +75,17 @@ Say: *"This is a digital twin: a live copy of the field and the fleet. Watch the
 lines vanish, but the green drone-to-drone lines stay, and the work continues. Today the simulator
 feeds it; on real drones, GPS telemetry would."* Switch to "central-only" to show drones parking.
 
+## 3b. The drone
+
+An interactive 3D model of what a Kezek inspection drone would carry. Drag to turn it; **Pause**
+stops the slow turn. Click a number on the model, or a row in the list, to see what that part does:
+flight controller, GPS, companion computer, camera (RGB + near-infrared gimbal and a multispectral
+sensor on the belly), mesh radio, telemetry radio, battery, motors and propellers. Below: the parts
+table, the cost estimate ($610-880, our own list) and how the drone would connect over MAVLink.
+
+Say: *"This is what the drone would carry. We built the brain, not the airframe: operators run Kezek
+on drones they already own."*
+
 ## 4. Farmer dashboard (where farmers see results)
 
 | Control | What it does |
@@ -76,12 +97,12 @@ feeds it; on real drones, GPS telemetry would."* Switch to "central-only" to sho
 | **To-do list** (Top 5 / 10 / 20) | Confirmed problems first, then likely ones by AI priority, each with photo, priority, status, what was found and what to do |
 | **Download table (CSV)** / **printable report** | Files the operator can print or send by messenger |
 
-Language follows the sidebar (Русский / English). Say: *"This is what the agronomist opens on a
+Language: the Field button (Русский / English). Say: *"This is what the agronomist opens on a
 phone after the flight: a short list of plots to visit today, in Russian. The AI never diagnoses;
 it decides the order of visits."* If asked where farmers see it: the operator hosts this page on
 their laptop or server after each flight; no app to install; or prints the report.
 
-## 5. Evidence (E1-E3)
+## 5. Evidence
 
 - **E1:** four numbers (Kezek 31.8%, sweep 23.4%, NDVI 16.8%, **perfect knowledge 37.2%**), the
   discovery-curve chart (median of 20 fields, band = middle half), and "How to read E1" with the two
