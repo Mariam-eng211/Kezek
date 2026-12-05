@@ -274,16 +274,23 @@ def headline_numbers() -> dict:
                          "wins": int((lambda pv: (pv[kz[0]] > pv["Row sweep"]).sum())(
                              d.pivot(index="seed", columns="order", values="d25")))}
     p, fake = latest("e2_*.csv")
+    if (OUT / "v2_v3_compare.csv").exists():     # T2's v3 handoff: one row each for NDVI, v2 and v3
+        p, fake = OUT / "v2_v3_compare.csv", False
     if p is not None:
         d = pd.read_csv(p)
-        model = d[d["scorer"].str.startswith("Model")].iloc[0]
+        models = d[d["scorer"].str.startswith("Model")]
+        want = "v3" if get_cfg().get("kezek_scorer") == "model_v3" else "v2"
+        if "model" in d.columns and (models["model"] == want).any():
+            models = models[models["model"] == want]
+        model = models.iloc[0]
         ndvi = d[d["scorer"].str.startswith("NDVI")].iloc[0]
         out["e2"] = {"auc_model": model["auc"], "auc_ndvi": ndvi["auc"],
                      "prec_model": model["precision_top20"], "prec_ndvi": ndvi["precision_top20"],
                      "rec_model": model["recall_top20"], "rec_ndvi": ndvi["recall_top20"],
                      "rec_max": model.get("max_possible_recall_top20"),
                      "n_images": int(model["n_test_images"]), "n_fields": int(model["n_test_fields"]),
-                     "stressed_share": model["stressed_share"], "file": p.name, "fake": fake}
+                     "stressed_share": model["stressed_share"], "file": p.name, "fake": fake,
+                     "model": str(model.get("model", "v2"))}
     p, fake = latest("e3_*seeds*[0-9].csv")
     if p is not None:
         d = pd.read_csv(p)
