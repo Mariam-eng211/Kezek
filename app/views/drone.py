@@ -209,7 +209,7 @@ def render():
     st.markdown("### Parts")
     st.dataframe(pd.DataFrame(HARDWARE, columns=["Part", "Example", "Job"]), hide_index=True, width="stretch")
     st.caption("Our own parts estimate: $610-880 per drone (team list, not supplier quotes). Kezek builds and "
-               "owns the drones and flies inspections as a service, so a cooperative buys no drone. We build "
+               "owns the drones; the buyer pays per hectare and never buys a drone. We build "
                "the first ones after the hackathon.")
 
     c1, c2 = st.columns(2, gap="large")

@@ -119,31 +119,79 @@ model:                     # owner: T2 (T1 does not read these; kept here so all
     tag: assumption
     note: "E2 recall is measured in the top 20% of cells by score"
 
-cost:                      # owner: Biz (read by the app's Cost tab). Replace values with interview answers.
-  hectares:
-    value: 50
+cost:                      # owner: Biz (read by the app's Business page). v3: the buyer pays per hectare.
+  price_usd_per_ha_season:
+    value: 5
     tag: assumption
-    note: "Hectares per cooperative; replace with interview answers"
-  inspections_per_season:
-    value: 4
+    note: "Kezek price per hectare per season, drones + AI + dashboard included; paid by the buyer, free for farmers"
+  buyer_hectares:
+    value: 2000
     tag: assumption
-    note: "Drone inspections per season; replace with interview answers"
-  operator_cost_kgs_per_ha:
-    value: 300
+    note: "Farmland of one typical first buyer (the pilot size)"
+  ha_per_drone:
+    value: 667
     tag: assumption
-    note: "Flight cost per hectare per inspection (certified pilot, travel, batteries); ask Agrodrone.kg in an interview"
-  kezek_fee_kgs_per_ha_season:
-    value: 200
-    tag: assumption
-    note: "Our proposed fee per hectare per season for Kezek drones + software (inspection as a service)"
+    note: "Hectares one Kezek drone covers in a season (3 drones per 2,000 ha)"
   drone_parts_usd:
     value: 745
     tag: assumption
     note: "Parts per Kezek drone: middle of our $610-880 team list, not supplier quotes"
+  drone_life_seasons:
+    value: 3
+    tag: assumption
+    note: "Seasons a drone is used before it is replaced"
+  repairs_share_per_year:
+    value: 0.15
+    tag: assumption
+    note: "Repairs and batteries per year, as a share of the drone cost"
+  field_support_usd_per_buyer:
+    value: 1500
+    tag: assumption
+    note: "Our training, field visits and travel per buyer per season"
+  cloud_alerts_usd_per_buyer:
+    value: 300
+    tag: assumption
+    note: "Hosting and farmer alerts (SMS) per buyer per season; Sentinel-2 images are free"
+  cost_per_lead_usd:
+    value: 800
+    tag: assumption
+    note: "Two meetings with travel ($200), one demo flight day ($300), 30 h of team time at $10/h ($300)"
+  leads_per_win:
+    value: 3
+    tag: assumption
+    note: "Serious leads needed to win one buyer"
+  churn_per_year:
+    value: 0.20
+    tag: assumption
+    note: "Share of buyers who stop each year (average life = 1 / churn)"
+  kgs_per_usd:
+    value: 87.5
+    tag: assumption
+    note: "Approximate exchange rate, only to compare with the Agrodrone.kg price"
   agrodrone_spraying_kgs_per_ha:
     value: 1200
     tag: cited
     note: "Agrodrone.kg spraying price, FAO AgriTech Observatory"
+  kg_sugar_beet_ha:
+    value: 11800
+    tag: cited
+    note: "Sugar beet area in Kyrgyzstan, 2026 (Economist.kg, 8 Oct 2026)"
+  kg_farm_loans:
+    value: 10000
+    tag: cited
+    note: "About 10,600 borrowers of subsidised farm loans in 2026 (Economist.kg, 30 Oct 2026); rounded down"
+  loan_check_usd:
+    value: 20
+    tag: assumption
+    note: "Price of one farm risk check for a bank"
+  uz_cluster_cotton_ha:
+    value: 1010000
+    tag: assumption
+    note: "About 1M ha farmed by Uzbekistan's 140+ cotton cluster companies (plan estimate, to confirm)"
+  ask_split_usd:
+    value: {drones: 2240, local_labelled_photos: 2500, pilot_operations: 3000, software: 1500, reserve: 760}
+    tag: assumption
+    note: "Proposed use of the $10,000 investment"
 
 t2:                        # owner: T2 (read by kezek/build.py and scripts/make_scores.py)
   target_classes:

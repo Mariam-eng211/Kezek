@@ -76,11 +76,11 @@ def render():
     with st.container(key="kz_hero"):
         st.markdown(f"<video class='kz-hero-video' src='{VIDEO}' poster='{POSTER}' autoplay muted loop "
                     f"playsinline preload='auto' aria-hidden='true'></video>", unsafe_allow_html=True)
-        st.markdown("<h1 class='kz-hero-h'>Which plot to check first.</h1>", unsafe_allow_html=True)
+        st.markdown("<h1 class='kz-hero-h'>Find it. Fix it. Prove it.</h1>", unsafe_allow_html=True)
         with st.container(key="kz_hero_foot"):
-            st.markdown("<p class='kz-hero-p'>Kezek ranks every plot from one aerial photo and sends drones "
-                        "to the most suspicious ones first. They keep sharing the work when the radio to "
-                        "the ground drops.</p>", unsafe_allow_html=True)
+            st.markdown("<p class='kz-hero-p'>Kezek finds sick crops across hundreds of farms, tells each farmer "
+                        "what to do for free, and proves the fix with a second drone flight. Paid by the "
+                        "company that needs the harvest.</p>", unsafe_allow_html=True)
             if st.button("See it in action", key="kz_go"):
                 st.session_state["kz_autoplay"] = True
                 st.switch_page(st.session_state["_pages"]["Mission control"])
@@ -94,10 +94,12 @@ def body():
     e1, e2, e3 = H["e1"], H["e2"], H["e3"]
 
     st.markdown("<h2 class='kz-sec'>Why Kezek</h2>"
-                "<p class='kz-why'>A cooperative manages dozens of small plots. Walking all of them takes days, "
-                "so dry patches, weeds and nutrient problems are found late. Kezek scores an aerial photo of "
-                "every plot with a small AI model and sends drones to the most suspicious plots first, "
-                "coordinating among themselves even if the ground link drops.</p>"
+                "<p class='kz-why'>Sugar factories, cotton clusters, food processors and agroholdings depend on "
+                "hundreds of supplier farms, but their few agronomists can visit only a few farms a day. Dry "
+                "patches, weeds and nutrient problems are found late, and nobody checks whether the fix worked. "
+                "Kezek screens every farm from satellite, sends drones with a small AI model to confirm the "
+                "exact spot, alerts the farmer for free, and flies again a week later to prove the fix. The "
+                "drones keep sharing the work even if the radio to the ground drops.</p>"
                 "<p class='kz-name'><b>Kezek</b> (кезек) means 'turn' or 'queue' in Kyrgyz.</p>",
                 unsafe_allow_html=True)
 
@@ -127,12 +129,14 @@ def body():
         st.warning("Some results come from FAKE test scores. Do not use them in the deck.")
 
     st.markdown("<h2 class='kz-sec'>How it works</h2>", unsafe_allow_html=True)
-    steps = [("01", "Look", "One aerial photo per plot (red, green, blue and near-infrared)."),
-             ("02", "Score", "A small AI model rates every plot 0-1: how likely it is stressed."),
-             ("03", "Dispatch", "Each drone flies to the open plot with the best score ÷ (1 + distance), "
-                                "and claims it so no two drones overlap."),
-             ("04", "Verify and report", "Drones confirm up close. The cooperative gets a short to-do list "
-                                         "in Russian or English.")]
+    steps = [("01", "Screen", "Satellite images flag the farms that look off (about 15%). Only those get "
+                              "a visit."),
+             ("02", "Check", "The agronomist flies three drones there. A small AI model scores each plot and "
+                             "every drone takes the best score ÷ (1 + distance), claimed so no two overlap."),
+             ("03", "Fix", "The farmer gets a free alert in Russian or English: where, what, what to do. "
+                           "Outbreaks go to a sprayer, grouped into trips."),
+             ("04", "Prove", "About a week later a second flight checks the plot: proven fixed, treated "
+                             "again, or sent to a sprayer after two tries.")]
     for col, (n, t, text) in zip(st.columns(4, gap="large"), steps):
         with col:
             st.markdown(f"<div class='kz-card'><div class='kz-step'>{n}</div><h4>{t}</h4><p>{text}</p></div>",
@@ -144,7 +148,7 @@ def body():
                                  "link or lose a drone."),
              ("Digital twin", "The field, drones and radio links in 3D."),
              ("The drone", "What a Kezek drone carries, part by part, in 3D."),
-             ("Farmer dashboard", "What the cooperative sees: map, to-do list, printable report."),
+             ("Farmer dashboard", "What the farmer gets: map, to-do list, printable report."),
              ("Evidence", "E1, E2 and E3 over 20 held-out fields.")]
     for col, (title, line) in zip(st.columns(5, gap="large"), pages):
         with col:

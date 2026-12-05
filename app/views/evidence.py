@@ -72,7 +72,7 @@ def render():
   stressed plots already verified. Kezek {e1['kezek']:.1%} vs sweep {e1['sweep']:.1%}:
   about **{e1['kezek'] / e1['sweep'] - 1:.0%} more** stressed plots in the same time.
 - *"Why does the sweep finish first?"* A sweep flies the shortest path. Kezek jumps to urgent
-  plots first, so covering *every* plot takes longer (about 130% of a sweep). Cooperatives
+  plots first, so covering *every* plot takes longer (about 130% of a sweep). Buyers
   care about finding problems early, not about finishing the last healthy corner.
 - *"Why is NDVI below the sweep?"* On these images, plain greenness points the wrong way on
   held-out fields (test AUC below 0.5), so it sends drones to healthy plots first. That is why

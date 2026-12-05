@@ -1,5 +1,11 @@
-"""Business case: who pays, what it costs, who else is out there, how it scales."""
+"""Business case (v3): the company that needs the harvest pays, farmers get help for free.
+
+Every number on this page comes from config.yaml (section cost, each value tagged cited or
+assumption) or is computed from those values on screen. Nothing here is measured yet.
+"""
 from __future__ import annotations
+
+import math
 
 import pandas as pd
 import streamlit as st
@@ -7,112 +13,191 @@ import streamlit as st
 from app import common as K
 
 
-def tagged_slider(raw, key, label, lo, hi, step):
+def v(raw, key):
+    return raw[key]["value"]
+
+
+def tag_note(raw, key) -> str:
     e = raw[key]
-    v = st.slider(label, lo, hi, e["value"], step=step, key=f"biz_{key}")
-    st.caption(f"Tag: **{e['tag']}** · {e['note']}")
-    return v
+    return f"{e['tag']}: {e['note']}"
+
+
+def usd(x: float) -> str:
+    return f"${x:,.0f}"
+
+
+def drones_for(ha: float, ha_per_drone: float) -> int:
+    return max(1, math.ceil(ha / ha_per_drone - 1e-9))
+
+
+def unit_economics(raw, ha, price, cost_per_lead, leads_per_win, churn, support):
+    """One buyer for one season and over its lifetime. Returns a dict of the numbers on screen."""
+    revenue = ha * price
+    drones = drones_for(ha, v(raw, "ha_per_drone"))
+    hardware = drones * v(raw, "drone_parts_usd")
+    cogs = {"Drones (bought once, spread over their life)": hardware / v(raw, "drone_life_seasons"),
+            "Repairs and batteries": hardware * v(raw, "repairs_share_per_year"),
+            "Our field support (training, visits, travel)": support,
+            "Hosting and farmer alerts": v(raw, "cloud_alerts_usd_per_buyer")}
+    gross = revenue - sum(cogs.values())
+    cac = cost_per_lead * leads_per_win
+    life = 1 / churn
+    ltv = gross * life
+    return {"revenue": revenue, "drones": drones, "hardware": hardware, "cogs": cogs, "gross": gross,
+            "margin": gross / revenue if revenue else 0.0, "cac": cac, "life": life, "ltv": ltv,
+            "ratio": ltv / cac if cac else float("inf"),
+            "payback_months": cac / (gross / 12) if gross > 0 else float("inf")}
 
 
 def render():
     K.style()
     raw = K.get_raw_config().get("cost", {})
-    K.header("Business case", "Kezek builds the drones and the software. Cooperatives pay per hectare.",
-             "Kezek designs its own inspection drones and runs its software on them. At this hackathon the "
-             "drones are a digital twin; we build the first ones after it. A cooperative never buys a drone: "
-             "Kezek's drones fly the inspections as a service. Every number on this page is tagged "
-             "<b>cited</b> (with a source) or <b>assumption</b> (to be replaced by interview answers).")
+    K.header("Business case", "The company that needs the harvest pays. Farmers get help for free.",
+             "Kezek sells to companies that own or contract farmland: sugar factories, cotton clusters, food "
+             "processors and agroholdings (later banks and insurers). They pay per hectare per season; drones, "
+             "AI and dashboard are included. Every number on this page comes from <code>config.yaml</code> and "
+             "is tagged <b>cited</b> (with a source) or <b>assumption</b> (to be replaced by pilot results).")
 
-    st.markdown("### How Kezek makes money")
-    m1, m2, m3 = st.columns(3)
-    with m1:
-        K.card("1 · Inspection service (first)", "Kezek owns the drones and flies them with a certified pilot. "
-               "The cooperative pays per hectare per season and gets a ranked to-do list after each flight.")
-    with m2:
-        K.card("2 · Drones + licence (later)", "Drone operators, such as spraying companies, buy or lease Kezek "
-               "drones and pay a yearly software licence to run inspections themselves.")
-    with m3:
-        K.card("3 · Money to build the first drones", "A start-up grant (e.g. KEL Start), one paid pilot "
-               "season, and letters of intent from cooperatives. A plan, not money we have.")
+    st.markdown("### Who pays, who uses it, who benefits")
+    a, b, c = st.columns(3)
+    with a:
+        K.card("Pays: the buyer", "A factory, cluster, processor or agroholding with hundreds of supplier farms. "
+               "Its raw material is their harvest, so it already pays to protect it.")
+    with b:
+        K.card("Uses it: the buyer's agronomists", "A daily list of which farms to visit, drones to confirm the "
+               "problem, and a dashboard of which fixes are proven.")
+    with c:
+        K.card("Benefits: the farmer", "A free alert: where the problem is, what it is and what to do. A second "
+               "flight a week later shows the fix worked.")
     st.write("")
 
-    st.markdown("### Cost to a cooperative, per hectare per season")
+    st.markdown("### One buyer, one season")
     col_a, col_b = st.columns([1.1, 1], gap="large")
     with col_a:
-        hectares = tagged_slider(raw, "hectares", "Hectares per cooperative", 5, 500, 5)
-        inspections = tagged_slider(raw, "inspections_per_season", "Inspections per season", 1, 12, 1)
-        op_cost = tagged_slider(raw, "operator_cost_kgs_per_ha",
-                                "Flight cost per hectare per inspection (KGS)", 0, 1500, 25)
-        fee = tagged_slider(raw, "kezek_fee_kgs_per_ha_season",
-                            "Kezek fee per hectare per season, drones + software (KGS)", 0, 1000, 10)
+        ha = st.slider("Buyer's farmland (hectares)", 500, 20000, int(v(raw, "buyer_hectares")), 500, key="biz_ha")
+        st.caption(tag_note(raw, "buyer_hectares"))
+        price = st.slider("Price per hectare per season (USD)", 1.0, 10.0, float(v(raw, "price_usd_per_ha_season")),
+                          0.5, key="biz_price")
+        st.caption(tag_note(raw, "price_usd_per_ha_season"))
     with col_b:
-        per_ha = inspections * op_cost + fee
-        st.metric("Cooperative cost per hectare per season", f"{per_ha:,.0f} KGS")
-        st.metric("Whole cooperative per season", f"{per_ha * hectares:,.0f} KGS")
-        st.metric("Kezek revenue from this cooperative", f"{fee * hectares:,.0f} KGS / season")
-        anchor = raw["agrodrone_spraying_kgs_per_ha"]
-        st.markdown(f"<div class='kz-note'><b>Price anchor ({anchor['tag']}):</b> Agrodrone.kg charges "
-                    f"{anchor['value']:,} KGS per hectare for spraying only, and lists no inspection "
-                    f"service ({anchor['note']}).</div>", unsafe_allow_html=True)
-        parts = raw["drone_parts_usd"]
-        st.markdown(f"<div class='kz-note'><b>Drone cost ({parts['tag']}):</b> about ${parts['value']:,} in "
-                    f"parts per Kezek drone ($610-880 on our own list, not supplier quotes). Kezek pays for the "
-                    f"drones; the fee pays them back over several seasons.</div>", unsafe_allow_html=True)
-        st.caption("Formula: inspections x flight cost + Kezek fee. No savings figure is shown: "
-                   "we have not measured one. Finding stress sooner is how savings would happen; "
-                   "the pilot measures it.")
+        drones = drones_for(ha, v(raw, "ha_per_drone"))
+        st.metric("Kezek revenue from this buyer", f"{usd(ha * price)} / season")
+        st.metric("Kezek drones needed", f"{drones}",
+                  f"{usd(drones * v(raw, 'drone_parts_usd'))} in parts, paid by Kezek", delta_color="off",
+                  **K.NOARROW)
+        spray_usd = v(raw, "agrodrone_spraying_kgs_per_ha") / v(raw, "kgs_per_usd")
+        st.markdown(f"<div class='kz-note'><b>Price anchor ({raw['agrodrone_spraying_kgs_per_ha']['tag']}):</b> "
+                    f"one drone spray costs about {v(raw, 'agrodrone_spraying_kgs_per_ha'):,} KGS "
+                    f"(about {usd(spray_usd)}) per hectare ({raw['agrodrone_spraying_kgs_per_ha']['note']}). "
+                    f"At {usd(price)}/ha, avoiding one unneeded spray pays for about "
+                    f"{spray_usd / price:.1f} seasons of Kezek.</div>", unsafe_allow_html=True)
+        st.caption("No savings figure is shown: we have not measured one. The pilot measures saved harvest.")
 
-    st.markdown("### Scale scenario (illustration, every input is an assumption)")
-    s1, s2, s3 = st.columns(3)
-    coops = s1.slider("Cooperatives using Kezek", 1, 200, 20, key="biz_coops")
-    ha = s2.slider("Average hectares each", 10, 500, int(raw["hectares"]["value"]), 10, key="biz_ha")
-    fee2 = s3.slider("Fee per hectare per season (KGS)", 50, 600, int(raw["kezek_fee_kgs_per_ha_season"]["value"]),
-                     10, key="biz_fee")
-    st.metric("Kezek revenue per season", f"{coops * ha * fee2:,.0f} KGS",
-              f"{coops * ha:,} hectares covered", delta_color="off", **K.NOARROW)
+    st.markdown("### Unit economics (CAC, LTV)")
+    u1, u2 = st.columns([1.1, 1], gap="large")
+    with u1:
+        lead = st.slider("Cost per serious lead (USD)", 100, 3000, int(v(raw, "cost_per_lead_usd")), 50,
+                         key="biz_lead")
+        st.caption(tag_note(raw, "cost_per_lead_usd"))
+        wins = st.slider("Leads needed to win one buyer", 1, 10, int(v(raw, "leads_per_win")), 1, key="biz_wins")
+        churn = st.slider("Buyers who stop each year", 0.05, 0.60, float(v(raw, "churn_per_year")), 0.05,
+                          format="%.2f", key="biz_churn")
+        st.caption(tag_note(raw, "churn_per_year"))
+        support = st.slider("Our field support per buyer per season (USD)", 0, 6000,
+                            int(v(raw, "field_support_usd_per_buyer")), 100, key="biz_support")
+    ue = unit_economics(raw, ha, price, lead, wins, churn, support)
+    with u2:
+        m1, m2 = st.columns(2)
+        m1.metric("CAC (cost to win a buyer)", usd(ue["cac"]))
+        m2.metric("Gross margin", f"{ue['margin']:.0%}")
+        m1.metric("LTV (lifetime gross profit)", usd(ue["ltv"]), f"{ue['life']:.1f} years average life",
+                  delta_color="off", **K.NOARROW)
+        m2.metric("LTV / CAC", f"{ue['ratio']:.1f}" if math.isfinite(ue["ratio"]) else "n/a",
+                  "healthy if above 3", delta_color="off", **K.NOARROW)
+        pay = ue["payback_months"]
+        st.metric("Months to earn back CAC", f"{pay:.0f}" if math.isfinite(pay) else "never")
+    cost_rows = [{"Cost per buyer per season": k, "USD": usd(x)} for k, x in ue["cogs"].items()]
+    cost_rows.append({"Cost per buyer per season": "Gross profit", "USD": usd(ue["gross"])})
+    st.table(pd.DataFrame(cost_rows).set_index("Cost per buyer per season"))
+    st.caption("CAC = cost per lead x leads per win. Gross profit = revenue - costs above. "
+               "LTV = gross profit per season x average life (1 / churn). Planning assumptions, not measured.")
+
+    st.markdown("### Market")
+    p = float(v(raw, "price_usd_per_ha_season"))
+    beet, loans, chk = v(raw, "kg_sugar_beet_ha"), v(raw, "kg_farm_loans"), v(raw, "loan_check_usd")
+    uz = v(raw, "uz_cluster_cotton_ha")
+    st.table(pd.DataFrame([
+        {"Step": "First buyer (pilot)", "Size": f"{v(raw, 'buyer_hectares'):,} ha",
+         "Revenue per year": usd(v(raw, "buyer_hectares") * p), "Source": tag_note(raw, "buyer_hectares")},
+        {"Step": "All Kyrgyz sugar beet", "Size": f"{beet:,} ha", "Revenue per year": usd(beet * p),
+         "Source": tag_note(raw, "kg_sugar_beet_ha")},
+        {"Step": "Kyrgyz bank farm loans (risk check per loan)", "Size": f"{loans:,} loans x {usd(chk)}",
+         "Revenue per year": usd(loans * chk), "Source": tag_note(raw, "kg_farm_loans")},
+        {"Step": "10% of Uzbek cotton cluster land", "Size": f"{uz * 0.1:,.0f} ha",
+         "Revenue per year": usd(uz * 0.1 * p), "Source": tag_note(raw, "uz_cluster_cotton_ha")},
+        {"Step": "All Uzbek cotton clusters", "Size": f"about {uz:,} ha", "Revenue per year": usd(uz * p),
+         "Source": tag_note(raw, "uz_cluster_cotton_ha")},
+    ]).set_index("Step"))
+
+    st.markdown("### Three-year plan")
+    hpd, part = v(raw, "ha_per_drone"), v(raw, "drone_parts_usd")
+    years = [("Year 1: pilot", v(raw, "buyer_hectares"), 0),
+             ("Year 2: Kyrgyz sugar beet", beet, 0),
+             ("Year 3: + 10% of Uzbek clusters, bank loan checks", beet + round(uz * 0.1), loans * chk)]
+    st.table(pd.DataFrame([
+        {"Year": name, "Hectares": f"{h:,}", "Revenue": usd(h * p + extra),
+         "Drones": drones_for(h, hpd), "Drone parts": usd(drones_for(h, hpd) * part)}
+        for name, h, extra in years]).set_index("Year"))
+    st.caption(f"Revenue = hectares x {usd(p)} (+ bank loan checks in year 3). "
+               f"Drones = hectares / {hpd:,} ha per drone, rounded up.")
 
     st.markdown("### Who else is out there")
     st.table(pd.DataFrame([
-        {"Option": "Walking every plot", "What it does": "Agronomist visits plots one by one",
-         "Gap Kezek fills": "Slow: stress is found late", "Source": "Plan research; confirm in interviews"},
-        {"Option": "Free satellite greenness maps", "What it does": "NDVI maps every few days, about 10 m pixels",
-         "Gap Kezek fills": "Coarse for 2-3 ha plots; clouds; greenness alone ranked worse than random on our test fields",
-         "Source": "E2 (our measurement)"},
-        {"Option": "Agrodrone.kg", "What it does": "Drone spraying, 1,200 KGS/ha",
-         "Gap Kezek fills": "No inspection service listed: a partner (could lease Kezek drones), not a rival",
-         "Source": "FAO AgriTech Observatory (cited)"},
-        {"Option": "Drone makers and mapping software (e.g. DJI, Pix4Dfields, Sentera)",
-         "What it does": "Sell drones, sensors and field maps", "Gap Kezek fills":
-         "General drones that map whole fields; Kezek drones are built to decide which of many small plots "
-         "to check first, across several drones",
-         "Source": "Company product pages; we do not claim nobody else does this"},
-    ]).set_index("Option"))
-    st.caption("Context: FAO counts about 1 million small family farms in Kyrgyzstan, about 2.7 ha on average "
-               "(FAO Family Farming Knowledge Platform). At the Digital Farmer 2025 forum in Bishkek, the "
-               "agriculture minister said drones with AI can find weeds and weaker crops (Kaktus.media).")
+        {"Who": "Satellite services (EOS, OneSoil)", "What they do": "NDVI maps from space",
+         "What they miss": "Low NDVI is often bare soil, not a sick crop (NDVI alone ranked worse than random "
+                           "on our test photos, E2). No one goes to check, and no one proves the fix"},
+        {"Who": "Drone spraying (Agrodrone.kg)", "What they do": "Spray whole fields, about 1,200 KGS/ha",
+         "What they miss": "Spray everywhere, often after the damage. No diagnosis, no check that it worked. "
+                           "A partner: Kezek sends them only the farms that need spraying, grouped into trips"},
+        {"Who": "Agronomist on foot", "What they do": "Checks fields by eye",
+         "What they miss": "A few farms a day, picked by habit; no record the company can see"},
+        {"Who": "Kezek", "What they do": "Satellite flags risky farms, drones and AI confirm the exact spot, the "
+                                         "farmer gets a free alert, a second flight proves the fix",
+         "What they miss": "Paid by the company that needs the harvest, drones included. The AI is right "
+                           "97 times in 100 on its top picks vs 37 for NDVI alone (E2)"},
+    ]).set_index("Who"))
+
+    st.markdown("### The $10,000 ask")
+    ask = v(raw, "ask_split_usd")
+    names = {"drones": "3 Kezek drones", "local_labelled_photos": "Labelled photos of local fields (retrain the AI)",
+             "pilot_operations": "Pilot operations (agronomist time, travel, fuel)",
+             "software": "Software (buyer dashboard, tablet app)", "reserve": "Reserve"}
+    st.table(pd.DataFrame([{"Use": names.get(k, k), "USD": usd(x)} for k, x in ask.items()]
+                          + [{"Use": "Total", "USD": usd(sum(ask.values()))}]).set_index("Use"))
+    st.caption("What it proves: one paid pilot with a real buyer and an AI trained on local fields.")
 
     st.markdown("### Why it can work here")
     a, b, c = st.columns(3)
     with a:
-        K.card("No drone to buy for farmers", "Kezek owns and flies the drones. The cooperative pays per "
-               "hectare, only for the seasons it uses.")
+        K.card("One sale, hundreds of farms", "We sell to the buyer, not to each farmer, so one contract covers "
+               "all its supplier farms.")
     with b:
-        K.card("Works offline", "Everything runs on a laptop in the field. No cloud, no internet, "
-               "no data leaves the cooperative.")
+        K.card("Built for poor signal", "Drones keep sharing work when the radio to the ground drops (E3). "
+               "The app runs on a laptop with no internet.")
     with c:
-        K.card("Fits the rules", "Draft civil-aviation rules require registered drones, certified "
-               "operators and flight approval. Kezek registers its drones and flies them with certified "
-               "pilots: our own, or a licensed partner's.")
+        K.card("Fits the rules", "Draft civil-aviation rules require registered drones, certified operators and "
+               "flight approval. Kezek registers its drones and flies them with certified pilots.")
 
     st.markdown("### Roadmap")
     st.table(pd.DataFrame([
-        {"Step": "1. First drones", "What": "Build two or three Kezek drones from our parts list: airframe, "
-         "flight controller, Kezek computer, camera, mesh radio.",
+        {"Step": "1. First drones", "What": "Build three Kezek drones: airframe, flight controller "
+         "(ArduPilot/PX4), Kezek computer, RGB + near-infrared camera, mesh radio.",
          "Proves": "The planner runs on board; coordination survives real radio loss"},
-        {"Step": "2. Pilot", "What": "One cooperative, one season, Kezek drones and a certified pilot. Collect "
-         "local photos with agronomist labels.", "Proves": "Stress found sooner in real fields; willingness to pay"},
-        {"Step": "3. Retrain", "What": "Train the model on Kyrgyz crops (cotton, wheat, potatoes...).",
-         "Proves": "The AI works on local data (and is ours to sell: the US dataset is research-only)"},
-        {"Step": "4. Wider", "What": "More cooperatives; sell or lease drones to operators; satellite "
-         "pre-screening to pick which fields to fly; neighbouring Central Asian countries.", "Proves": "Scale"},
+        {"Step": "2. Paid pilot", "What": "One buyer, 2,000 ha, one season: satellite screen, drone checks, "
+         "farmer alerts, proof flights. Collect local photos with agronomist labels.",
+         "Proves": "Saved harvest, real fix rate, willingness to pay"},
+        {"Step": "3. Retrain", "What": "Train the model on local crops (beet, cotton) with the soil-robust "
+         "features.", "Proves": "The AI works on local data (the US dataset is research-only)"},
+        {"Step": "4. Scale", "What": "All Kyrgyz sugar beet, then Uzbek cotton clusters, then bank loan checks.",
+         "Proves": "From $10,000 to about $764,000 a year in three years"},
     ]).set_index("Step"))

@@ -37,7 +37,7 @@ def test_app_entry_loads_overview():
     at = st_testing.AppTest.from_file(APP, default_timeout=180)
     at.run()
     assert not at.exception, at.exception
-    assert any("Which plot to check first" in m.value for m in at.markdown)
+    assert any("Find it. Fix it. Prove it." in m.value for m in at.markdown)
 
 
 @pytest.mark.parametrize("view", VIEWS)

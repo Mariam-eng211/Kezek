@@ -58,6 +58,8 @@ def render():
 - FAO Family Farming Knowledge Platform: Kyrgyzstan (about 1 million family farms, about 2.7 ha average)
 - Kaktus.media: Digital Farmer 2025 exhibition report (Apr 2025)
 - 24.kg (Apr 2026) and Economist.kg (Dec 2025): draft drone flight rules
+- Economist.kg (8 Oct 2026): sugar beet harvest, about 11,800 ha in Kyrgyzstan
+- Economist.kg (30 Oct 2026): 12.65 billion som of subsidised farm loans, about 10,600 borrowers
 - scikit-learn `HistGradientBoostingClassifier` documentation
 """)
     st.caption("Team: T1 simulation and allocator · T2 data and model · T3 app and integration · "

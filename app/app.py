@@ -27,7 +27,7 @@ from app.views import (business, drone, evidence, farm, hardware, how, limits, m
                        overview, twin)
 
 STATIC = ROOT / "app" / "static"
-st.set_page_config(page_title="Kezek · which plot to check first", page_icon=str(STATIC / "kezek-mark.png"),
+st.set_page_config(page_title="Kezek · find it, fix it, prove it", page_icon=str(STATIC / "kezek-mark.png"),
                    layout="wide", initial_sidebar_state="collapsed")
 st.logo(str(STATIC / "kezek-logo.svg"), size="large")
 
