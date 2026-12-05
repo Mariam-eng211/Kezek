@@ -3,10 +3,11 @@
 T3's Mission tab calls run_pair(field, scenario, cfg) once per Run press. It takes a few
 milliseconds; the app then replays result.trace frame by frame.
 
-Demo panels (Plan v2, section 6):
+Demo panels (Plan v2, section 6; proof added in v3):
   normal     : left = row sweep            right = Kezek (model scores, hybrid)
   drone_lost : left = row sweep, drone lost right = Kezek, same drone lost
   link_lost  : left = Kezek central-only   right = Kezek hybrid   (link drops at 40%)
+  proof      : left = Kezek, check only    right = Kezek, check, fix and prove (v3)
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ DEMO_SCENARIOS = {
     "normal": "Normal",
     "drone_lost": "Drone lost",
     "link_lost": "Ground link lost",
+    "proof": "Fix and prove",
 }
 
 # E3: same fields, model scores. (label, order, mode, which event)
@@ -55,7 +57,8 @@ def run_pair(field: Field, scenario: str, cfg: dict, scorer: str | None = None,
              'right': {'title', 'result': MissionResult}}
     """
     t_sweep = sweep_time(field.stressed, cfg)
-    scores = field.scores[scorer or cfg.get("kezek_scorer", "model")]
+    name = scorer or cfg.get("kezek_scorer", "model")
+    scores = field.scores[name if name in field.scores else "model"]   # no v3 column yet: v2 scores
     if scenario == "normal":
         ev = {}
         left = ("Row sweep", run_mission_full(scores, field.stressed, cfg, "sweep", "hybrid", ev))
@@ -68,6 +71,11 @@ def run_pair(field: Field, scenario: str, cfg: dict, scorer: str | None = None,
         ev = make_events("link", t_sweep, cfg, tick)
         left = ("Central-only", run_mission_full(scores, field.stressed, cfg, "priority", "central", ev))
         right = ("Hybrid", run_mission_full(scores, field.stressed, cfg, "priority", "hybrid", ev))
+    elif scenario == "proof":
+        ev = make_events("drone", t_sweep, cfg, tick, drone_id) if tick is not None else {}
+        left = ("Check only", run_mission_full(scores, field.stressed, cfg, "priority", "hybrid", ev))
+        right = ("Check, fix, prove", run_mission_full(scores, field.stressed, cfg, "priority", "hybrid",
+                                                       ev, proof=True, fix_seed=field.seed))
     else:
         raise ValueError(f"unknown scenario {scenario!r}; use one of {list(DEMO_SCENARIOS)}")
     return {
@@ -85,6 +93,9 @@ def mission_pct(tick: int, t_sweep: int) -> float:
 
 
 def counter_text(res: MissionResult, tick: int, t_sweep: int) -> str:
-    """'Stressed found 9/31 · mission 25%' for the frame at `tick`."""
-    return (f"Stressed found {res.found_at(tick)}/{res.total_stressed} · "
+    """'Stressed found 9/31 · mission 25%' for the frame at `tick` (plus fixes proven in proof mode)."""
+    text = (f"Stressed found {res.found_at(tick)}/{res.total_stressed} · "
             f"mission {mission_pct(tick, t_sweep):.0f}%")
+    if res.proof:
+        text += f" · fixes proven {res.proven_at(tick)}"
+    return text

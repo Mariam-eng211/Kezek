@@ -9,6 +9,102 @@ Your job from here is to **understand it, integrate it, run it on real scores, a
 
 ---
 
+## v3 (Dec 5): what changed for T1
+
+v3 sells to the company that finances contract farms (pilot: a sugar factory). T1's job in v3:
+**prove the drones close the loop, and give the agronomist a daily route.** Everything below is
+on top of v2; with the proof pass off, E1 and E3 give exactly the v2 numbers (tested).
+
+| Taskbook item | Where | Status |
+|---|---|---|
+| Re-run E1 to E3 on v3 scores | `scripts/run_v3_compare.py`; `--set kezek_scorer=model_v3` on `run_e1.py` / `run_e3.py` | Built, tested on fake scores. **Waiting for T2's `score_model_v3` column** |
+| Add Tech 2's E4 row | `run_v3_compare.py` reads the newest `outputs/e4_*.csv` | Built. Contract for T2: columns `model` (ndvi, v2, v3), `soil` (normal, lighter), `auc` |
+| Proof-of-fix pass | `kezek/sim.py` (`run_mission_full(..., proof=True)`), `ProofRecord`, events `fix_applied`, `fix_proven`, `fix_failed`, `escalated` | Built, tested |
+| Proof phase in Mission control + time to prove | `app/views/mission.py`, scenario **Fix and prove (v3)**; markers in `app/common.py` `draw_frame` | Built |
+| Farm visit planner | `kezek/planners.py` (`Farm`, `plan_visits`, `visit_priority`), `kezek/visits.py` (`demo_farms`, `run_visits`) | Built, three hand-over cases in `tests/test_visits.py` |
+| Hardware: fix-proven message | `kezek/hardware.py` (`signal_proven`), both firmware sketches (`op = 2`, three blinks), Hardware page button | Built. **Re-flash both boards** |
+| Stretch: batched sprayer trips | `kezek/planners.py` `batch_sprayer_trips` | Built (greedy, by distance) |
+
+### How the proof pass works (say it this way)
+
+1. A drone confirms a stressed plot. The farmer gets an alert.
+2. `fix_delay_ticks` later the farmer treats it (backpack sprayer for a small spot).
+3. `proof_wait_ticks` after the treatment the plot is due for a **second flight**. Due proof flights
+   compete with new cells: `proof_priority / (1 + distance)` against `score / (1 + distance)`.
+4. The re-check says the fix worked (`fix_proven`, the plot's dashboard score drops to
+   `score_after_fix`) or not (`fix_failed`: the farmer is alerted and treats again). After
+   `max_fix_rounds` treatments a plot that is still stressed is **escalated** to a sprayer.
+5. A lost drone hands its proof flight back at the heartbeat timeout; another drone flies it.
+
+Honest limits: days are compressed into ticks (the real wait is about a week), and whether a
+treatment works is a deterministic stand-in (`planners.fix_works`, `fix_success_share` = 80%,
+an assumption), not data. On demo field 7 the right panel proves 81 of 86 fixes and escalates 5;
+discovery in the first 25% of a sweep is unchanged (27 of 86 either way), because proof flights
+only start once the first treatments are due. The cost is total mission length.
+
+### Commands
+
+```bash
+python -m pytest -q
+```
+
+```bash
+python scripts/run_v3_compare.py --fake
+```
+
+```bash
+python scripts/run_v3_compare.py
+```
+
+```bash
+python scripts/run_e1.py --set kezek_scorer=model_v3
+```
+
+```bash
+python scripts/run_e3.py --set kezek_scorer=model_v3
+```
+
+The third and later commands need T2's `score_model_v3` column in `outputs/scores.csv`; until
+then they stop with one plain line. `run_v3_compare.py` writes `outputs/v3_compare_*.csv` and
+`.md`: hand the `.md` to T3 (Evidence page) and Business (deck). It also prints the app scorer
+rule: switch `experiments.kezek_scorer` to `model_v3` **only** if v3 is not worse than v2 (by
+more than 1 point) on E1 and on the E3 no-event, link-loss and drone-loss rows. Otherwise keep
+`model` and say so in the table.
+
+### For T3: the buyer dashboard
+
+```python
+from kezek.config import load_config
+from kezek.fields import get_scores
+from kezek.planners import plan_visits
+from kezek.visits import demo_farms, run_visits, portfolio_counts
+
+cfg = load_config()
+df, fake = get_scores()
+farms, truth = demo_farms(df, cfg)            # 124 held-out fields as farms (demo data, US imagery)
+today = plan_visits(farms, day=1, per_day=cfg["farms_per_day"], km_per_unit=cfg["km_per_unit"])
+season = run_visits(farms, truth, cfg, days=30)
+season.state_on(10)                          # {farm_id: status} at the end of day 10
+portfolio_counts(season.farms)               # {'flagged': 0, 'waiting_proof': 0, 'proven': ...}
+season.sprayer_trips                         # [[farm_id, ...], ...] outbreaks only
+```
+
+Farm states: `unscreened` (satellite did not flag it), `flagged`, `waiting_proof`, `proven`,
+`clear`, `escalated`. Positions are made up (`demo_radius_km`), farms are US fields: label it.
+If T2's `satellite_flag` column exists, it decides which farms are flagged; until then the
+riskiest `farm_flag_share` (15%) of farms stand in for the screen.
+
+Proof results for one field: `res.proof_states(t)`, `res.proven_at(t)`, `res.time_to_prove()`,
+`res.proof_summary(t_sweep)`, `res.risk_at(t)`.
+
+### Still open for T1
+
+- [ ] Run `run_v3_compare.py` on real scores the day T2 delivers `score_model_v3` and the E4 file.
+- [ ] Hardware, decide by day 2: 10 clean claim and link-cut runs in a row, or record the backup video.
+- [ ] Ask the factory's agronomists for `farms_per_day` and the real wait before a proof flight.
+
+---
+
 ## 1. What is built
 
 | File | What it does | Build-list item |
@@ -225,6 +321,19 @@ Choose a seed whose Kezek D25 is close to the median. If a judge asks "did you p
 | `heartbeat_timeout` | 5 ticks | assumption |
 | `event_at_share` | 40% of T_sweep | assumption |
 | `drone_loss_id` | Drone 2 | assumption |
-| `kezek_scorer` | model (ndvi after the kill) | assumption |
+| `kezek_scorer` | model (model_v3 only if run_v3_compare.py says so; ndvi after the kill) | assumption |
 | `d_cutoff` | 25% of T_sweep | assumption |
 | `n_fields` | 20 | assumption |
+| `fix_delay_ticks` (v3) | 10 ticks | assumption |
+| `proof_wait_ticks` (v3) | 20 ticks | assumption |
+| `fix_success_share` (v3) | 80% | assumption |
+| `max_fix_rounds` (v3) | 2 | assumption |
+| `proof_priority` (v3) | 1.0 | assumption |
+| `score_after_fix` (v3) | 0.1 | assumption |
+| `farms_per_day` (v3) | 8 | assumption |
+| `proof_wait_days` (v3) | 7 | assumption |
+| `km_per_unit` (v3) | 10 km | assumption |
+| `farm_flag_share` (v3) | 15% | assumption |
+| `farm_stress_share` (v3, demo only) | 50% of plots | assumption |
+| `demo_radius_km` (v3, demo only) | 40 km | assumption |
+| `sprayer_batch_radius_km` (v3) | 5 km | assumption |

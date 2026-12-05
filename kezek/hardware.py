@@ -20,6 +20,7 @@ The app sends commands back the same way; the ground board forwards them over ES
 
     {"t":"cmd","id":2,"op":"verify"}   LED on (drone is verifying a cell)
     {"t":"cmd","id":2,"op":"fly"}      LED off
+    {"t":"cmd","id":2,"op":"proven"}   three blinks: the drone's proof flight showed a fix worked (v3)
 
 Anything that is not a JSON object (boot messages, noise) is ignored.
 
@@ -146,6 +147,11 @@ class BaseLink:
         if self._last_cmd.get(drone_id) != op:
             self._last_cmd[drone_id] = op
             self.send({"t": "cmd", "id": drone_id, "op": op})
+
+    def signal_proven(self, drone_id: int) -> None:
+        """v3: the drone's proof flight showed a fix worked. The board blinks three times,
+        then shows its last LED state again."""
+        self.send({"t": "cmd", "id": drone_id, "op": "proven"})
 
     def snapshot(self) -> dict:
         now = time.monotonic()

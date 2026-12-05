@@ -6,14 +6,15 @@ Metric: share of stressed cells verified by T_sweep (one full row-sweep time).
 
     python scripts/run_e3.py            # real scores from T2
     python scripts/run_e3.py --fake     # synthetic scores, outputs marked FAKE
+    python scripts/run_e3.py --set kezek_scorer=model_v3   # v3 scores, once T2 adds them
 """
 from __future__ import annotations
 
 import time
 from pathlib import Path
 
-from _common import (base_parser, commit_tag, load_scores_or_exit, out_name,  # noqa: E402
-                     parse_sets, set_tag, stamp)  # noqa: E402  (sets sys.path)
+from _common import (base_parser, check_scorer, commit_tag, load_scores_or_exit,  # noqa: E402
+                     out_name, parse_sets, set_tag, stamp)  # noqa: E402  (sets sys.path)
 
 import matplotlib
 matplotlib.use("Agg")
@@ -90,6 +91,7 @@ def main():
     n_fields = a.n_fields or cfg["n_fields"]
     seeds = range(a.seed_start, a.seed_start + n_fields)
     df, fake = load_scores_or_exit(a.scores, a.fake)
+    check_scorer(df, cfg)
     commit = commit_tag()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)

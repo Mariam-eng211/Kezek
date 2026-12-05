@@ -11,6 +11,17 @@ What the sim is NOT (say this when asked)
   * No flight physics, wind, batteries, radio range or packet loss between drones.
     Drones hear each other perfectly. A pilot authorizes every real flight.
 
+Proof of fix (v3, run_mission_full(..., proof=True); off by default, so E1 and E3 do not change)
+  * When a drone confirms a stressed plot, the farmer is alerted. fix_delay_ticks later the
+    farmer treats it (event 'fix_applied'). proof_wait_ticks after that the plot is due for a
+    second flight. A drone flies it again and re-checks it for verify_ticks:
+      treatment worked -> 'fix_proven', the plot's score drops to score_after_fix
+      it did not       -> 'fix_failed', the farmer is alerted again and treats it again
+      still stressed after max_fix_rounds treatments -> 'escalated' (a sprayer job)
+  * Whether a treatment works is a deterministic stand-in (planners.fix_works, share
+    fix_success_share). Days are compressed into ticks: the real wait is about a week.
+  * Proof flights compete with new cells by proof_priority / (1 + distance).
+
 Contract with T3 (see T1_PLAYBOOK.md):
   run_mission(...) -> (curve, trace, verified)
     curve    : list of (tick, stressed_found), tick 0..t_end, so curve[t] == (t, found)
@@ -23,9 +34,17 @@ Drone ids are 1-based (Drone 1, 2, 3) so "Kill drone 2" in the app means id 2.
 """
 from __future__ import annotations
 
+import statistics
 from dataclasses import dataclass, field
 
-from .planners import Cell, choose, sweep_queues
+from .planners import Cell, choose_task, fix_works, sweep_queues
+
+PROOF_KINDS = ("fix_applied", "fix_proven", "fix_failed", "escalated")
+
+
+def cell_name(cell: Cell) -> str:
+    """Rows A-L, columns 1-12, e.g. C8 (same names as the app)."""
+    return f"{chr(ord('A') + cell[0])}{cell[1] + 1}"
 
 
 @dataclass
@@ -38,6 +57,37 @@ class Drone:
     queue: list = field(default_factory=list)   # sweep order only
     lost_tick: int | None = None
     released: bool = False
+    kind: str = "check"               # current target: 'check' (first look) or 'proof' (after a fix)
+
+
+@dataclass
+class ProofRecord:
+    """One stressed plot's way through flag -> treat -> prove (v3)."""
+    cell: Cell
+    flag_tick: int                                     # drone confirmed stress, farmer alerted
+    fix_ticks: list = field(default_factory=list)      # each treatment
+    check_ticks: list = field(default_factory=list)    # each proof flight's finished re-check
+    proven_tick: int | None = None
+    escalated_tick: int | None = None
+
+    @property
+    def resolved(self) -> bool:
+        return self.proven_tick is not None or self.escalated_tick is not None
+
+    def state_at(self, t: int) -> str | None:
+        """'flagged', 'fixed' (treated, waiting for proof), 'proven', 'escalated', or None."""
+        if t < self.flag_tick:
+            return None
+        if self.proven_tick is not None and t >= self.proven_tick:
+            return "proven"
+        if self.escalated_tick is not None and t >= self.escalated_tick:
+            return "escalated"
+        fixes = [f for f in self.fix_ticks if f <= t]
+        if not fixes:
+            return "flagged"
+        if any(fixes[-1] < c <= t for c in self.check_ticks):
+            return "flagged"    # the last treatment failed its proof; a new one is on its way
+        return "fixed"
 
 
 def step_towards(pos: Cell, goal: Cell) -> Cell:
@@ -66,6 +116,10 @@ class MissionResult:
     order: str
     mode: str
     events: dict
+    proof: bool = False
+    proofs: dict = field(default_factory=dict)    # {cell: ProofRecord}, proof mode only
+    scores: dict = field(default_factory=dict)
+    score_after_fix: float = 0.1
 
     def verified_until(self, t: int) -> set:
         """Cells verified at or before tick t (for drawing frame t)."""
@@ -83,6 +137,55 @@ class MissionResult:
 
     def as_tuple(self):
         return self.curve, self.trace, self.verified
+
+    # --- v3: proof of fix -------------------------------------------------------
+    def proof_states(self, t: int) -> dict:
+        """{cell: 'flagged' | 'fixed' | 'proven' | 'escalated'} at tick t (proof mode)."""
+        out = {}
+        for cell, rec in self.proofs.items():
+            st = rec.state_at(t)
+            if st is not None:
+                out[cell] = st
+        return out
+
+    def proven_at(self, t: float) -> int:
+        """Plots whose fix was proven at or before tick t."""
+        return sum(1 for r in self.proofs.values() if r.proven_tick is not None and r.proven_tick <= t)
+
+    def treated_at(self, t: float) -> int:
+        """Plots treated at least once at or before tick t."""
+        return sum(1 for r in self.proofs.values() if r.fix_ticks and r.fix_ticks[0] <= t)
+
+    def time_to_prove(self) -> list:
+        """Ticks from the alert to the proof, for every proven plot."""
+        return sorted(r.proven_tick - r.flag_tick for r in self.proofs.values() if r.proven_tick is not None)
+
+    @property
+    def proof_complete(self) -> bool:
+        """Every flagged plot ends proven or escalated (True when proof mode is off)."""
+        return all(r.resolved for r in self.proofs.values())
+
+    def risk_at(self, t: int) -> dict:
+        """Scores as the buyer's dashboard sees them at tick t: a proven plot drops to score_after_fix."""
+        out = dict(self.scores)
+        for cell, rec in self.proofs.items():
+            if rec.proven_tick is not None and rec.proven_tick <= t:
+                out[cell] = min(out.get(cell, 1.0), self.score_after_fix)
+        return out
+
+    def proof_summary(self, t_sweep: int | None = None) -> dict:
+        """Counts and median time to prove (ticks, and share of T_sweep when given)."""
+        ttp = self.time_to_prove()
+        med = statistics.median(ttp) if ttp else None
+        return {
+            "flagged": len(self.proofs),
+            "treated": sum(1 for r in self.proofs.values() if r.fix_ticks),
+            "proven": len(ttp),
+            "escalated": sum(1 for r in self.proofs.values() if r.escalated_tick is not None),
+            "unresolved": sum(1 for r in self.proofs.values() if not r.resolved),
+            "median_ticks_to_prove": med,
+            "median_share_to_prove": (med / t_sweep) if (med is not None and t_sweep) else None,
+        }
 
 
 def _check_inputs(scores: dict, stressed: dict) -> int:
@@ -105,7 +208,8 @@ def _drone_losses(events: dict) -> dict:
 
 
 def run_mission_full(scores: dict, stressed: dict, cfg: dict, order: str = "priority",
-                     mode: str = "hybrid", events: dict | None = None) -> MissionResult:
+                     mode: str = "hybrid", events: dict | None = None,
+                     proof: bool = False, fix_seed: int = 0) -> MissionResult:
     """Simulate one mission.
 
     scores   : {(r, c): float}, higher = check first (ignored by order='sweep')
@@ -115,6 +219,10 @@ def run_mission_full(scores: dict, stressed: dict, cfg: dict, order: str = "prio
                (drones finish their current cell, then hold, when the link drops)
     events   : {'link_loss_tick': int, 'drone_loss_tick': int, 'drone_loss_id': int}
                or {'drone_losses': [(tick, id), ...]}
+    proof    : v3 proof-of-fix pass (see the module docstring). The mission then runs until
+               every flagged plot is proven or escalated, not just until every cell is checked.
+    fix_seed : mixes into planners.fix_works so different fields get different treatment
+               outcomes (run_pair passes the field's seed). Same seed, same outcomes.
     """
     events = dict(events or {})
     n = _check_inputs(scores, stressed)
@@ -125,6 +233,19 @@ def run_mission_full(scores: dict, stressed: dict, cfg: dict, order: str = "prio
                     cfg.get("max_ticks_factor", 6) * (n * n * (verify_ticks + 1) // n_drones + 2 * n))
     link_loss_tick = events.get("link_loss_tick")
     losses = _drone_losses(events)
+
+    # v3 proof of fix
+    fix_delay = max(1, int(cfg.get("fix_delay_ticks", 10)))
+    proof_wait = max(1, int(cfg.get("proof_wait_ticks", 20)))
+    fix_share = float(cfg.get("fix_success_share", 0.8))
+    max_rounds = max(1, int(cfg.get("max_fix_rounds", 2)))
+    proof_weight = float(cfg.get("proof_priority", 1.0))
+    if proof:
+        max_ticks += max_rounds * (fix_delay + proof_wait + 2 * n + verify_ticks)
+    records: dict = {}          # {cell: ProofRecord}
+    fix_due: dict = {}          # {tick: [cells the farmer treats at that tick]}
+    proof_due: dict = {}        # {tick: [cells that become due for a proof flight]}
+    proof_open: list = []       # due for a proof flight, not yet taken by a drone
 
     drones = [Drone(i + 1, (0, 0)) for i in range(n_drones)]
     by_id = {d.id: d for d in drones}
@@ -146,10 +267,34 @@ def run_mission_full(scores: dict, stressed: dict, cfg: dict, order: str = "prio
     verify_log: list = []
     event_log: list = []
 
-    def log(kind, text, drone=None, cells=0):
-        event_log.append({"tick": tick, "kind": kind, "drone": drone, "cells": cells, "text": text})
+    def log(kind, text, drone=None, cells=0, cell=None):
+        e = {"tick": tick, "kind": kind, "drone": drone, "cells": cells, "text": text}
+        if cell is not None:
+            e["cell"] = cell
+        event_log.append(e)
 
-    while len(verified) < total and tick < max_ticks:
+    def unresolved() -> bool:
+        return proof and any(not r.resolved for r in records.values())
+
+    def proof_check_done(d: Drone, cell: Cell):
+        """A drone finished re-checking a treated plot."""
+        rec = records[cell]
+        rec.check_ticks.append(tick)
+        rnd = len(rec.fix_ticks)
+        name = cell_name(cell)
+        if fix_works(f"{fix_seed}|{name}", rnd, fix_share):
+            rec.proven_tick = tick
+            log("fix_proven", f"Drone {d.id} proved the fix on {name}", drone=d.id, cell=cell)
+        elif rnd < max_rounds:
+            fix_due.setdefault(tick + fix_delay, []).append(cell)
+            log("fix_failed", f"Drone {d.id}: {name} still stressed after treatment {rnd}; "
+                              "farmer alerted again", drone=d.id, cell=cell)
+        else:
+            rec.escalated_tick = tick
+            log("escalated", f"{name} still stressed after {rnd} treatments: sent to a sprayer",
+                drone=d.id, cell=cell)
+
+    while (len(verified) < total or unresolved()) and tick < max_ticks:
         tick += 1
         link_up = link_loss_tick is None or tick < link_loss_tick
         if link_loss_tick is not None and tick == link_loss_tick:
@@ -170,12 +315,17 @@ def run_mission_full(scores: dict, stressed: dict, cfg: dict, order: str = "prio
                     and tick >= d.lost_tick + heartbeat:
                 d.released = True
                 freed = []
-                if d.target is not None and d.target not in verified:
+                proof_back = None
+                if d.target is not None and d.kind == "proof":
+                    proof_back = d.target          # its proof flight goes back to the open list
+                    proof_open.append(d.target)
+                elif d.target is not None and d.target not in verified:
                     claimed.discard(d.target)
                     freed.append(d.target)
                 freed += [c for c in d.queue if c not in verified and c not in claimed]
                 d.queue = []
                 d.target = None
+                d.kind = "check"
                 if order == "sweep":
                     orphans.extend(freed)
                 word = "cell" if len(freed) == 1 else "cells"
@@ -183,8 +333,21 @@ def run_mission_full(scores: dict, stressed: dict, cfg: dict, order: str = "prio
                     text = f"Drone {d.id} lost, {len(freed)} {word} of its route re-assigned"
                 else:  # priority: no fixed route; every open cell is already shared work
                     text = (f"Drone {d.id} lost; the other drones share all remaining cells"
-                            + (f" (its claimed cell released)" if freed else ""))
+                            + (" (its claimed cell released)" if freed else ""))
+                if proof_back is not None:
+                    text += f"; its proof flight to {cell_name(proof_back)} handed back"
                 log("drone_lost", text, drone=d.id, cells=len(freed))
+
+        # Proof of fix: farmers treat plots, treated plots become due for a proof flight.
+        if proof:
+            for cell in fix_due.pop(tick, []):
+                rec = records[cell]
+                rec.fix_ticks.append(tick)
+                proof_due.setdefault(tick + proof_wait, []).append(cell)
+                rnd = len(rec.fix_ticks)
+                log("fix_applied", f"Farmer treated {cell_name(cell)}"
+                                   + (f" (treatment {rnd})" if rnd > 1 else ""), cell=cell)
+            proof_open.extend(proof_due.pop(tick, []))
 
         # Move or verify, in drone-id order (lower id wins ties for the same cell).
         n_holding = 0
@@ -192,24 +355,35 @@ def run_mission_full(scores: dict, stressed: dict, cfg: dict, order: str = "prio
             if not d.alive:
                 continue
             if d.target is None:
-                d.target = choose(d, order, mode, link_up, scores, verified, claimed, orphans)
+                d.target, d.kind = choose_task(d, order, mode, link_up, scores, verified, claimed,
+                                               orphans, proof_open, proof_weight)
                 d.progress = 0
                 if d.target is None:
                     n_holding += 1
                     continue  # holding: asked for work, got none
-                claimed.add(d.target)
+                if d.kind == "proof":
+                    proof_open.remove(d.target)
+                else:
+                    claimed.add(d.target)
             if d.pos != d.target:
                 d.pos = step_towards(d.pos, d.target)
             else:
                 d.progress += 1
                 if d.progress >= verify_ticks:
                     cell = d.target
-                    verified.add(cell)
-                    claimed.discard(cell)
-                    is_stressed = bool(stressed[cell])
-                    found += is_stressed
-                    verify_log.append((tick, cell, d.id, is_stressed))
+                    if d.kind == "proof":
+                        proof_check_done(d, cell)
+                    else:
+                        verified.add(cell)
+                        claimed.discard(cell)
+                        is_stressed = bool(stressed[cell])
+                        found += is_stressed
+                        verify_log.append((tick, cell, d.id, is_stressed))
+                        if proof and is_stressed:
+                            records[cell] = ProofRecord(cell, flag_tick=tick)
+                            fix_due.setdefault(tick + fix_delay, []).append(cell)
                     d.target = None
+                    d.kind = "check"
                     d.progress = 0
 
         curve.append((tick, found))
@@ -222,24 +396,38 @@ def run_mission_full(scores: dict, stressed: dict, cfg: dict, order: str = "prio
         all_holding = n_holding == sum(d.alive for d in drones)
         pending_release = any(not d.alive and not d.released for d in drones)
         future_loss = any(t > tick for t in losses)
-        if all_holding and not pending_release and not future_loss and len(verified) < total:
-            log("stalled", f"Mission stopped: {total - len(verified)} cells left unverified")
+        future_proof = bool(fix_due or proof_due)    # farmers still treating, proofs not yet due
+        work_left = len(verified) < total or unresolved()
+        if all_holding and not pending_release and not future_loss and not future_proof and work_left:
+            log("stalled", _left_text("Mission stopped", total - len(verified), records))
             break
 
     complete = len(verified) == total
-    if not complete and (not event_log or event_log[-1]["kind"] != "stalled"):
-        log("stalled", f"Mission hit the tick cap: {total - len(verified)} cells left unverified")
+    if (not complete or unresolved()) and (not event_log or event_log[-1]["kind"] != "stalled"):
+        log("stalled", _left_text("Mission hit the tick cap", total - len(verified), records))
 
     return MissionResult(curve=curve, trace=trace, verified=verified, verify_log=verify_log,
                          event_log=event_log, link_up=link_log, targets=target_log, t_end=tick,
                          complete=complete, total_stressed=total_stressed, n=n, order=order,
-                         mode=mode, events=events)
+                         mode=mode, events=events, proof=proof, proofs=records, scores=dict(scores),
+                         score_after_fix=float(cfg.get("score_after_fix", 0.1)))
+
+
+def _left_text(prefix: str, cells_left: int, records: dict) -> str:
+    unproven = sum(1 for r in records.values() if not r.resolved)
+    parts = []
+    if cells_left:
+        parts.append(f"{cells_left} cells left unverified")
+    if unproven:
+        parts.append(f"{unproven} fixes left unproven")
+    return f"{prefix}: " + (", ".join(parts) if parts else "nothing left")
 
 
 def run_mission(scores: dict, stressed: dict, cfg: dict, order: str = "priority",
-                mode: str = "hybrid", events: dict | None = None):
+                mode: str = "hybrid", events: dict | None = None, proof: bool = False,
+                fix_seed: int = 0):
     """Data-contract version: returns (curve, trace, verified)."""
-    return run_mission_full(scores, stressed, cfg, order, mode, events).as_tuple()
+    return run_mission_full(scores, stressed, cfg, order, mode, events, proof, fix_seed).as_tuple()
 
 
 def sweep_time(stressed: dict, cfg: dict) -> int:

@@ -45,7 +45,7 @@ def test_every_page_loads(view):
     page(view)
 
 
-@pytest.mark.parametrize("scenario", ["Normal", "Ground link lost", "Drone 2 lost"])
+@pytest.mark.parametrize("scenario", ["Normal", "Ground link lost", "Drone 2 lost", "Fix and prove (v3)"])
 def test_mission_runs_to_the_end(scenario):
     at = page("mission")
     at.selectbox(key="m_scen").set_value(scenario).run()
@@ -72,6 +72,25 @@ def test_mission_with_virtual_hardware_drone_loss():
     run = at.session_state["run"]
     assert run["hw_tick"] is not None
     assert any(e["kind"] == "drone_silent" for e in run["pair"]["right"]["result"].event_log)
+
+
+def test_mission_fix_and_prove_blinks_the_virtual_board():
+    """v3: each fix proven by simulated Drone 2 sends a 'proven' command to the drone board."""
+    from kezek.hardware import VirtualLink
+
+    link = VirtualLink(timeout_s=5, drone_ids=(2,))
+    link.poll()
+    at = page("mission", hw_link=link)
+    at.selectbox(key="m_scen").set_value("Fix and prove (v3)").run()
+    [s for s in at.slider if s.label.startswith("Animation delay")][0].set_value(0.0).run()
+    at.button[0].click().run()
+    at.button[1].click().run()
+    assert not at.exception, at.exception
+    res = at.session_state["run"]["pair"]["right"]["result"]
+    assert res.proof and res.proof_complete
+    if any(e["kind"] == "fix_proven" and e["drone"] == 2 for e in res.event_log):
+        assert any(m.get("op") == "proven" for m in link.sent)
+    assert any("fixes" in s.value for s in at.success)
 
 
 def test_farm_dashboard_languages_and_downloads():

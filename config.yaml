@@ -31,12 +31,37 @@ sim:                       # owner: T1
     value: 6
     tag: assumption
     note: "Safety cap: a mission stops after about this many times a row-sweep length, whatever happens"
+  # --- v3 proof of fix (used only when the proof pass is on: Mission control "Fix and prove")
+  fix_delay_ticks:
+    value: 10
+    tag: assumption
+    note: "Ticks from a confirmed stressed plot (farmer alerted) to the farmer's treatment. Real life: 1-3 days, compressed"
+  proof_wait_ticks:
+    value: 20
+    tag: assumption
+    note: "Ticks from a treatment until the plot is due for its proof flight. Real life: about a week for plants to respond, compressed"
+  fix_success_share:
+    value: 0.8
+    tag: assumption
+    note: "Share of treatments that work (deterministic stand-in, planners.fix_works). Replace with pilot data"
+  max_fix_rounds:
+    value: 2
+    tag: assumption
+    note: "Treatments before a plot that is still stressed is escalated to a sprayer"
+  proof_priority:
+    value: 1.0
+    tag: assumption
+    note: "Weight of a due proof flight against a new cell's 0-1 score; both divided by (1 + distance)"
+  score_after_fix:
+    value: 0.1
+    tag: assumption
+    note: "Stress score a plot shows on the buyer's dashboard once its fix is proven"
 
 experiments:               # owner: T1
   kezek_scorer:
     value: model
     tag: assumption
-    note: "Scores Kezek uses: 'model', or 'ndvi' if the model does not beat NDVI (Wed 21:30 kill criterion)"
+    note: "Scores Kezek uses: 'model' (v2 features), 'model_v3' (soil-robust features, once T2 adds score_model_v3), or 'ndvi'. Switch to model_v3 only if scripts/run_v3_compare.py says so"
   d_cutoff:
     value: 0.25
     tag: assumption
@@ -53,6 +78,36 @@ experiments:               # owner: T1
     value: 0.05
     tag: assumption
     note: "Resample step for discovery curves (5% of T_sweep)"
+
+visits:                    # owner: T1 (v3: the agronomist's day across farms; kezek/planners.py, kezek/visits.py)
+  farms_per_day:
+    value: 8
+    tag: assumption
+    note: "Farms one agronomist can fly a drone over in a day; ask the factory's agronomists"
+  proof_wait_days:
+    value: 7
+    tag: assumption
+    note: "Days from the alert until a farm is due for its proof flight (treatment plus plant response)"
+  km_per_unit:
+    value: 10
+    tag: assumption
+    note: "Visit priority = risk / (1 + distance / km_per_unit): a farm 10 km away counts as distance 1"
+  farm_flag_share:
+    value: 0.15
+    tag: assumption
+    note: "Share of farms the satellite screen flags (plan: 10-20%). Same number as the business page's flagged share"
+  farm_stress_share:
+    value: 0.5
+    tag: assumption
+    note: "Demo portfolio only: a farm counts as truly stressed if at least this share of its plots is"
+  demo_radius_km:
+    value: 40
+    tag: assumption
+    note: "Demo portfolio only: farms are placed at made-up positions within this distance of the base"
+  sprayer_batch_radius_km:
+    value: 5
+    tag: assumption
+    note: "Escalated farms within this distance of each other share one sprayer trip"
 
 model:                     # owner: T2 (T1 does not read these; kept here so all assumptions live in one file)
   label_threshold:
