@@ -97,6 +97,10 @@ def e4_rows(path: Path | None) -> list[dict]:
         return []
     e4 = pd.read_csv(path)
     need = {"model", "soil", "auc"}
+    if {"model", "normal", "lighter_soil"} <= set(e4.columns):
+        # T2's wide e4_summary.csv: one row per model with normal and lighter_soil AUC columns
+        e4 = e4.melt(id_vars="model", value_vars=["normal", "lighter_soil"], var_name="soil", value_name="auc")
+        e4["soil"] = e4["soil"].replace({"lighter_soil": "lighter"})
     if not need <= set(e4.columns):
         print(f"    !! {path.name} has columns {list(e4.columns)}; expected {sorted(need)}. E4 skipped.")
         return []

@@ -21,6 +21,19 @@ def test_v3_compare_runs_on_fake_scores(tmp_path):
     assert "FAKE" in r.stdout
 
 
+def test_e4_reads_t2_wide_summary(tmp_path):
+    """T2 hands over e4_summary.csv in wide form (normal, lighter_soil columns); both forms work."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import run_v3_compare as V
+    p = tmp_path / "e4_summary.csv"
+    p.write_text("model,lighter_soil,normal,auc_drop,pass_mark,verdict\n"
+                 "v2,0.726,0.838,0.112,x,PASS\nv3,0.839,0.841,0.003,x,PASS\nndvi,0.425,0.428,0.004,x,PASS\n")
+    rows = {r["metric"]: r for r in V.e4_rows(p)}
+    drop = rows["E4 AUC lost on lighter soil (lower is better)"]
+    assert abs(drop["v2"] - 0.112) < 1e-9 and abs(drop["v3"] - 0.002) < 1e-9
+    assert abs(rows["E4 AUC, lighter soil"]["ndvi"] - 0.425) < 1e-9
+
+
 def test_v3_compare_needs_the_v3_column(tmp_path):
     from kezek.fields import fake_scores
     p = tmp_path / "scores.csv"

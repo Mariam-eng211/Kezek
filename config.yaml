@@ -59,9 +59,9 @@ sim:                       # owner: T1
 
 experiments:               # owner: T1
   kezek_scorer:
-    value: model
+    value: model_v3
     tag: assumption
-    note: "Scores Kezek uses: 'model' (v2 features), 'model_v3' (soil-robust features, once T2 adds score_model_v3), or 'ndvi'. Switch to model_v3 only if scripts/run_v3_compare.py says so"
+    note: "Scores Kezek uses: 'model' (v2 features), 'model_v3' (soil-robust features, once T2 adds score_model_v3), or 'ndvi'. Switched to model_v3 on Dec 5, 2026: run_v3_compare.py found v3 not worse on E1 or E3 and much better on lighter soil (E4)"
   d_cutoff:
     value: 0.25
     tag: assumption
