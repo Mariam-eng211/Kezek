@@ -75,3 +75,12 @@ def load_scores_or_exit(path: str, fake: bool):
         return get_scores(path, fake)
     except (FileNotFoundError, ValueError) as e:
         raise SystemExit(f"error: {e}")
+
+
+def check_scorer(df, cfg: dict) -> None:
+    """Exit with one plain line if config asks for a scorer scores.csv does not have yet."""
+    from kezek.fields import has_scorer
+    name = cfg.get("kezek_scorer", "model")
+    if not has_scorer(df, name):
+        raise SystemExit(f"error: kezek_scorer is {name!r} but scores.csv has no column for it. "
+                         "For model_v3, T2 adds score_model_v3 (taskbook: Retrain and score).")

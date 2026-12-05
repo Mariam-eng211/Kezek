@@ -5,7 +5,8 @@
 //   * Sends a heartbeat 5 times a second over ESP-NOW broadcast.
 //     Unplug the power bank -> heartbeats stop -> the app declares Drone 2 lost.
 //   * Listens for commands from the ground board:
-//     op 1 = Drone 2 is verifying a cell (LED on), op 0 = flying (LED off).
+//     op 1 = Drone 2 is verifying a cell (LED on), op 0 = flying (LED off),
+//     op 2 = Drone 2's proof flight showed a fix worked (v3): three quick blinks, then back.
 //
 // This is NOT flight hardware. A real Kezek drone would carry a flight controller
 // (e.g. Pixhawk running ArduPilot) plus a companion computer; see docs/HARDWARE.md.
@@ -28,11 +29,14 @@ struct __attribute__((packed)) Packet {
   uint8_t magic;   // 'K'
   uint8_t type;    // 1 = heartbeat, 2 = command
   uint8_t id;
-  uint8_t op;      // 1 = verify, 0 = fly
+  uint8_t op;      // 1 = verify, 0 = fly, 2 = fix proven
   uint32_t seq;
 };
 
 volatile int ledState = LOW;
+volatile unsigned long blinkStart = 0;          // when the "fix proven" blinks started
+volatile bool blinking = false;
+const unsigned long BLINK_MS = 150;             // 3 blinks = 6 x 150 ms
 uint32_t seq = 0;
 unsigned long lastBeat = 0;
 
@@ -41,6 +45,11 @@ void handlePacket(const uint8_t *data, int len) {
   Packet p;
   memcpy(&p, data, sizeof(p));
   if (p.magic != 'K' || p.type != 2 || p.id != DRONE_ID) return;
+  if (p.op == 2) {                 // fix proven: blink, then return to the last state
+    blinkStart = millis();
+    blinking = true;
+    return;
+  }
   ledState = p.op ? HIGH : LOW;
 }
 
@@ -75,6 +84,15 @@ void loop() {
     lastBeat = millis();
     Packet p = {'K', 1, DRONE_ID, 0, seq++};
     esp_now_send(BCAST, (uint8_t *)&p, sizeof(p));
+  }
+  if (blinking) {
+    unsigned long dt = millis() - blinkStart;
+    if (dt >= 6 * BLINK_MS) {
+      blinking = false;
+    } else {
+      digitalWrite(LED_PIN, ((dt / BLINK_MS) % 2 == 0) ? HIGH : LOW);
+      return;
+    }
   }
   digitalWrite(LED_PIN, ledState);
 }

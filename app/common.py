@@ -425,14 +425,33 @@ def get_background(seed: int, show_heatmap: bool) -> Image.Image:
 
 
 def draw_frame(seed, show_heatmap, field, res, t) -> Image.Image:
-    """One animation frame: photos (+ AI overlay), checked cells, drones, link banner."""
+    """One animation frame: photos (+ AI overlay), checked cells, drones, link banner.
+
+    In proof mode (v3) a found plot changes as it goes through the loop: red ring = found,
+    farmer alerted; amber ring = treated, waiting for its proof flight; green disc with a tick =
+    fix proven; red disc with "!" = still stressed after every treatment, sent to a sprayer.
+    """
     t = min(t, res.t_end)
     img = get_background(seed, show_heatmap).copy()
     d = ImageDraw.Draw(img)
     h = TILE // 2
+    states = res.proof_states(t) if getattr(res, "proof", False) else {}
     for (r, c) in res.verified_until(t):
         cx, cy = c * TILE + h, r * TILE + h
-        if field.stressed[(r, c)]:
+        st_ = states.get((r, c))
+        if st_ == "fixed":
+            rad = int(TILE * 0.36)
+            d.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=RGB["likely"], width=5)
+            d.ellipse([cx - rad + 5, cy - rad + 5, cx + rad - 5, cy + rad - 5], outline=(255, 255, 255), width=1)
+        elif st_ == "proven":
+            rad = int(TILE * 0.3)
+            d.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], fill=RGB["healthy"], outline=(255, 255, 255), width=2)
+            d.line([(cx - 7, cy + 1), (cx - 2, cy + 6), (cx + 8, cy - 6)], fill=(255, 255, 255), width=3)
+        elif st_ == "escalated":
+            rad = int(TILE * 0.3)
+            d.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], fill=RGB["alert"], outline=(255, 255, 255), width=2)
+            d.text((cx, cy), "!", fill=(255, 255, 255), font=_font(18), anchor="mm")
+        elif field.stressed[(r, c)]:
             rad = int(TILE * 0.36)
             d.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=RGB["stress"], width=4)
             d.ellipse([cx - rad + 4, cy - rad + 4, cx + rad - 4, cy + rad - 4], outline=(255, 255, 255), width=1)

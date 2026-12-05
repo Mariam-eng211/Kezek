@@ -58,13 +58,16 @@ def render():
         v = K.get_link()
         hid = int(hw["hardware_drone_id"])
         st.caption("Test the whole path without boards. These buttons do what the real boards do.")
-        b1, b2, b3 = st.columns(3)
+        b1, b2, b3, b4 = st.columns(4)
         if b1.button(f"Unplug drone board {hid}", width="stretch"):
             v.unplug(hid)
         if b2.button(f"Plug drone board {hid} back in", width="stretch"):
             v.plug(hid)
         if b3.button("Press BOOT (cut / restore link)", width="stretch"):
             v.press_boot()
+        if b4.button("Send 'fix proven' blink", width="stretch"):
+            v.signal_proven(hid)
+            st.caption(f"Sent: {v.sent[-1]}")
     else:
         ports = list_ports()
         if not ports:
@@ -84,6 +87,8 @@ def render():
                     st.error(f"Could not open {pick[0]}: {e}. Close the Arduino Serial Monitor and try again.")
             if c2.button("Disconnect", width="stretch"):
                 K.set_link(None)
+            if link is not None and st.button("Test: blink 'fix proven' on the drone board"):
+                link.signal_proven(int(hw["hardware_drone_id"]))
 
     st.markdown("### Live status")
     live_status()
@@ -95,6 +100,8 @@ def render():
    About {hw['heartbeat_timeout_s']} s later the app marks Drone 2 lost *at that frame* and the other drones take over.
 3. Choose **Ground link lost**, press **Run both**, and press **BOOT** on the ground board.
 4. While simulated Drone 2 is verifying a plot, the drone board's LED lights up.
+5. Choose **Fix and prove (v3)**: each time simulated Drone 2's proof flight shows a fix worked,
+   the drone board blinks three times.
 """)
     c1, c2 = st.columns(2, gap="large")
     with c1:
@@ -113,7 +120,8 @@ Arduino IDE ("ESP32 Dev Module", 115200 baud). Full steps: `docs/HARDWARE.md`.
         st.code('{"t":"hello","role":"ground","fw":"1.0"}   ground board started\n'
                 '{"t":"hb","id":2,"seq":17,"rssi":-48}       heartbeat from drone 2\n'
                 '{"t":"link","up":0}                         BOOT pressed: link cut\n'
-                '{"t":"cmd","id":2,"op":"verify"}            app -> drone 2: LED on', language=None)
+                '{"t":"cmd","id":2,"op":"verify"}            app -> drone 2: LED on\n'
+                '{"t":"cmd","id":2,"op":"proven"}            app -> drone 2: fix proven, 3 blinks', language=None)
 
     with st.expander("How a real Kezek drone would connect (roadmap, not built)"):
         st.markdown("""
