@@ -23,8 +23,8 @@ if "app" in sys.modules and not hasattr(sys.modules["app"], "__path__"):
 import streamlit as st  # noqa: E402
 
 from app import common as K  # noqa: E402
-from app.views import (business, drone, evidence, farm, hardware, how, limits, mission, model,  # noqa: E402
-                       overview, twin)
+from app.views import (business, buyer, drone, evidence, farm, hardware, how, limits, mission,  # noqa: E402
+                       model, overview, tech, twin)
 
 STATIC = ROOT / "app" / "static"
 st.set_page_config(page_title="Kezek · find it, fix it, prove it", page_icon=str(STATIC / "kezek-mark.png"),
@@ -38,8 +38,10 @@ PAGES = {
     "Digital twin": st.Page(twin.render, title="Digital twin", url_path="twin"),
     "The drone": st.Page(drone.render, title="The drone", url_path="drone"),
     "Farmer dashboard": st.Page(farm.render, title="Farmer dashboard", url_path="farm"),
+    "Buyer dashboard": st.Page(buyer.render, title="Buyer dashboard", url_path="buyer"),
     "Evidence": st.Page(evidence.render, title="Evidence", url_path="evidence"),
     "AI model": st.Page(model.render, title="The AI model", url_path="model"),
+    "Tech stack": st.Page(tech.render, title="Tech stack", url_path="tech"),
     "Hardware": st.Page(hardware.render, title="Hardware link", url_path="hardware"),
     "Business": st.Page(business.render, title="Business case", url_path="business"),
     "Limits": st.Page(limits.render, title="Limits and sources", url_path="limits"),
@@ -49,10 +51,11 @@ st.session_state["_pages"] = PAGES
 # Navigation sits in a bar at the top of every page: the main pages as links, the rest in two menus.
 # On a phone Streamlit folds the bar into a menu button.
 nav = st.navigation({
-    "": [PAGES["Overview"], PAGES["How it works"], PAGES["Mission control"], PAGES["Digital twin"],
-         PAGES["The drone"], PAGES["Farmer dashboard"]],
+    "": [PAGES["Overview"], PAGES["How it works"], PAGES["Mission control"], PAGES["Buyer dashboard"],
+         PAGES["Farmer dashboard"]],
+    "3D": [PAGES["Digital twin"], PAGES["The drone"]],
     "Proof": [PAGES["Evidence"], PAGES["AI model"]],
-    "Build and business": [PAGES["Hardware"], PAGES["Business"], PAGES["Limits"]],
+    "Build and business": [PAGES["Tech stack"], PAGES["Hardware"], PAGES["Business"], PAGES["Limits"]],
 }, position="top")
 K.style()
 nav.run()

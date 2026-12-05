@@ -19,10 +19,14 @@ farms; the model is not yet trained on Central Asian fields):
 
 | | Result | Baseline |
 |---|---|---|
-| E1: stressed plots found in the first 25% of the mission | **31.8%** | row sweep 23.4%, NDVI order 16.8% |
-| E2: ranking quality on held-out test fields (AUC) | **0.836** | NDVI formula 0.428 |
-| E2: share of the model's top-20% picks that are truly stressed | **96.8%** | NDVI 36.7% |
-| E3: stressed plots found after the ground link drops at 40% | **94%** (hybrid) | 54% (central-only) |
+| E1: stressed plots found in the first 25% of the mission | **31.5%** | row sweep 23.7%, NDVI order 18.9% |
+| E2: ranking quality on held-out test fields (AUC) | **0.841** | NDVI formula 0.428 |
+| E2: share of the model's top-20% picks that are truly stressed | **95.7%** | NDVI 36.7% |
+| E3: stressed plots found after the ground link drops at 40% | **94%** (hybrid) | 53% (central-only) |
+| E4: AI accuracy (AUC) lost when the soil is made 1.3x brighter | **0.003** (v3 model) | 0.112 (v2 model) |
+| Satellite alone (10 m, simulated from aerial images): share of flagged plots really stressed | 58.8% | random 60.7% (no better) |
+
+Model: v3 (soil-robust, 38 features), chosen by `scripts/run_v3_compare.py`. Commit 7d63542, seeds 0-19.
 
 ## Run it (Windows PowerShell, from the project folder)
 
@@ -46,16 +50,18 @@ folder, `e2_*.csv`, `e2_report_*.md`, `timing.txt` and the v3 files `v2_v3_compa
 
 | Page | What it shows |
 |---|---|
-| Overview | A full-screen video of the drone hovering; **See it in action** opens Mission control and starts the demo. Below: why Kezek, the three measured numbers, how it works |
+| Overview | A full-screen video of the drone hovering; **See it in action** opens Mission control and starts the demo. Below: why Kezek, the four measured numbers (counting up), Prioritize-Check-Fix-Prove |
 | How it works | A 78-second 3D film: survey, scoring, three drones sharing the work, link and drone loss, the farmer's report, then a zoom into one drone showing how the software and hardware connect |
 | Mission control | Row sweep vs Kezek on the same field; ground-link loss; drone loss; **Fix and prove (v3)**: treated plots are flown again and proven fixed |
 | Digital twin | The field, drones, ground station and radio links in 3D, with a plot inspector |
 | The drone | An interactive 3D model of a Kezek drone, the parts it carries, and how it would connect |
-| Farmer dashboard | Map, to-do list, problem types, printable report (Russian / English). Being rebuilt as the **buyer dashboard** in v3 |
-| Evidence | E1-E3, read from `outputs/` |
+| Buyer dashboard | v3: a 40-day season across the buyer's farms: animated map, daily visit list, farms in each state, and ranked order vs nearest-first vs random |
+| Farmer dashboard | Map, to-do list, problem types, printable report (Russian / English) |
+| Evidence | E1-E4 and satellite alone vs drone AI, read from `outputs/` |
 | The AI model | Features, training, ROC curve, score histogram, speed |
+| Tech stack | Animated architecture diagram, layers (built vs roadmap), how one photo becomes a decision, radio messages, code map |
 | Hardware link | Two ESP32 boards: a real radio heartbeat inside the simulation |
-| Business case | Cost calculator, competitors, scale scenario, roadmap |
+| Business case | Buyer calculator, unit economics (CAC, LTV), TAM/SAM/SOM, three-year plan, comparison matrix, why now, moat, the $10,000 ask |
 | Limits and sources | Real vs simulated, assumptions, licence, sources |
 
 ## Repository map
@@ -77,8 +83,8 @@ folder, `e2_*.csv`, `e2_report_*.md`, `timing.txt` and the v3 files `v2_v3_compa
 | Part | Status |
 |---|---|
 | Proof-of-fix flights, Fix and prove in Mission control, farm visit planner, sprayer trips (T1) | Built and tested |
-| Soil-robust v3 model, lighter-soil test E4, simulated satellite screen (T2) | Next |
-| Buyer dashboard, v3 business page and texts (T3) | Next |
+| Soil-robust v3 model, lighter-soil test E4, simulated satellite screen (T2) | Done (E4 passed; satellite alone ~ random) |
+| Buyer dashboard, Tech stack page, v3 business page and texts (T3) | Done |
 | Interviews, letter of interest, deck (Business) | Next |
 
 ## Guides

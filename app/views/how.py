@@ -270,7 +270,7 @@ FILM = r"""<!doctype html>
 
   /* ------------------------------------------------------------ captions, labels, controls */
   var CAPS = [
-    [0, 'The field', 'Which plot to check first?', 'One farm flagged by the satellite screen, split into 64 plots. Walking all of them takes days.'],
+    [0, 'The field', 'Which plot to check first?', 'One farm from today\'s visit list, split into 64 plots. Walking all of them takes days.'],
     [5, 'Step 1 · Look', 'Start, then one quick pass', 'The pilot presses Start on the laptop. One drone flies high along the rows and photographs every plot.'],
     [13, 'Step 2 · Score', 'The AI rates every plot', 'Kezek\'s AI turns each photo into a score from 0 to 1: how likely the plot is stressed. Taller and more orange means check first.'],
     [19, 'Step 3 · Share', 'One score map for everyone', 'The score map goes to every drone and to the laptop by radio. No internet is needed in the field.'],

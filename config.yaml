@@ -188,6 +188,14 @@ cost:                      # owner: Biz (read by the app's Business page). v3: t
     value: 1010000
     tag: assumption
     note: "About 1M ha farmed by Uzbekistan's 140+ cotton cluster companies (plan estimate, to confirm)"
+  world_cropland_ha:
+    value: 1600000000
+    tag: cited
+    note: "World cropland, about 1.6 billion ha (FAO, FAOSTAT land use); used for TAM"
+  central_asia_cropland_ha:
+    value: 32600000
+    tag: cited
+    note: "Cropland of the five Central Asian countries, about 32.6 million ha (Taylor & Francis review; older figure, to update); used for SAM"
   ask_split_usd:
     value: {drones: 2240, local_labelled_photos: 2500, pilot_operations: 3000, software: 1500, reserve: 760}
     tag: assumption

@@ -32,7 +32,12 @@ def render():
         ("We built our drone", "We designed our drone; this demo is its digital twin"),
         ("We use satellite imagery", "Aerial imagery captured by aircraft; satellite is a roadmap item"),
         ("Our AI detects crop disease", "It flags likely drying, weeds or nutrient problems for a person to verify"),
-        ("Our model is 95% accurate", "AUC 0.84 and 97% precision in the top 20%, on held-out fields"),
+        ("Our model is 95% accurate", "AUC 0.84 and 96% precision in the top 20% (v3 model), on held-out US fields"),
+        ("Satellite-proven", "A simulated 10 m satellite screen was no better than random on our test fields; "
+                             "the satellite is one input to the visit list, never proof"),
+        ("It predicts yield", "It ranks which plots to check first; it does not forecast harvests"),
+        ("It works on Kyrgyz fields today", "Tested on held-out US fields; the soil test (E4) is a good sign; "
+                                            "the pilot will collect and test on local photos"),
         ("A decentralized drone swarm", "Three simulated drones that share work when the ground link drops"),
         ("It never fails", "In simulation, after the link dropped at 40%, hybrid still found 94% vs 54%"),
         ("It saves water / money", "We have not measured savings; the pilot will"),

@@ -109,8 +109,74 @@ CSS = f"""
 NOARROW = {"delta_arrow": "off"} if "delta_arrow" in __import__("inspect").signature(st.metric).parameters else {}
 
 
+# Motion: cards rise in, big numbers count up (CSS only, no JavaScript). Switched off for people who
+# ask their system for reduced motion. Counters need @property (Chrome, Edge, Safari 16.4+, Firefox 128+);
+# older browsers simply show the final number.
+ANIM_CSS = """
+<style>
+  @property --kz-n { syntax: '<integer>'; initial-value: 0; inherits: false; }
+  .kz-count { counter-reset: kzn var(--kz-n); --kz-n: var(--kz-to); }
+  .kz-count::before { content: counter(kzn); }
+  @keyframes kz-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  @keyframes kz-count { from { --kz-n: 0; } to { --kz-n: var(--kz-to); } }
+  @keyframes kz-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes kz-pop { from { opacity: 0; transform: translate(-50%, 0) scale(.6); }
+                      to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+  .kz-rings { position: relative; height: 340px; max-width: 360px; margin: 0 auto; }
+  .kz-ring { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 0); border-radius: 50%;
+             display: flex; justify-content: center; text-align: center; box-sizing: border-box; }
+  .kz-ring > span { margin-top: 14px; font-size: .85rem; line-height: 1.25; }
+  .kz-ring b { display: block; font-size: 1.35rem; font-weight: 500; letter-spacing: -.01em; }
+  .kz-bar { height: 10px; border-radius: 999px; background: #E1E7DA; overflow: hidden; margin: .35rem 0 .15rem 0; }
+  .kz-bar i { display: block; height: 100%; border-radius: 999px; transform-origin: left center; }
+  .kz-stat { border-top: 1px solid #13261F; padding-top: .85rem; height: 100%; }
+  .kz-stat .kz-big { margin: .35rem 0 .45rem 0; }
+  .kz-stat p { margin: 0; color: #56655C; font-size: .95rem; line-height: 1.5; }
+  .kz-kicker { color: #56655C; font-size: .85rem; letter-spacing: .02em; }
+  .kz-matrix td, .kz-matrix th { padding: .55rem .7rem; border-bottom: 1px solid #C3CCBC; text-align: left;
+                                  vertical-align: top; font-size: .93rem; }
+  .kz-matrix th { font-weight: 500; color: #56655C; }
+  .kz-matrix tr.kz-us td { background: #E1E7DA; font-weight: 500; }
+  .kz-matrix { border-collapse: collapse; width: 100%; }
+  .kz-yes { color: #2B6A4C; font-weight: 500; } .kz-no { color: #C4472C; } .kz-part { color: #B07A1E; }
+  @media (prefers-reduced-motion: no-preference) {
+    .kz-card, .kz-stat { animation: kz-up .8s cubic-bezier(.2, .7, .2, 1) both; }
+    .kz-count { animation: kz-count 1.8s cubic-bezier(.2, .7, .2, 1) both; }
+    .kz-bar i { animation: kz-grow 1.4s cubic-bezier(.2, .7, .2, 1) both; }
+    .kz-ring { animation: kz-pop .9s cubic-bezier(.2, .7, .2, 1) both; }
+  }
+</style>
+"""
+
+
 def style():
     st.markdown(CSS, unsafe_allow_html=True)
+    st.markdown(ANIM_CSS, unsafe_allow_html=True)
+
+
+def count(value: float, suffix: str = "", prefix: str = "") -> str:
+    """HTML for a number that counts up from 0 to round(value). Use inside .kz-big."""
+    n = int(round(value))
+    return f"{prefix}<span class='kz-count' style='--kz-to:{n}' aria-label='{n}{suffix}'></span>{suffix}"
+
+
+def stat(kicker: str, value: float, suffix: str = "", body: str = "", vs: str = "", delay: float = 0.0,
+         prefix: str = "", decimals: int = 0) -> str:
+    """A card with a small label, a big counting number, an optional 'vs' note and one line of text.
+    With decimals > 0 the number is shown as it is (CSS can only count whole numbers)."""
+    vs_html = f"<small style='white-space:nowrap'>{vs}</small>" if vs else ""
+    num = f"{prefix}{value:.{decimals}f}{suffix}" if decimals else count(value, suffix, prefix)
+    return (f"<div class='kz-stat' style='animation-delay:{delay:.2f}s'><div class='kz-kicker'>{kicker}</div>"
+            f"<div class='kz-big'>{num} {vs_html}</div><p>{body}</p></div>")
+
+
+def bar(share: float, colour: str, label: str, value_text: str, delay: float = 0.0) -> str:
+    """One labelled horizontal bar that grows in. share in 0..1."""
+    w = max(0.0, min(1.0, float(share))) * 100
+    return (f"<div style='margin:.55rem 0'><div style='display:flex;justify-content:space-between;"
+            f"font-size:.93rem'><span>{label}</span><b style='font-weight:500'>{value_text}</b></div>"
+            f"<div class='kz-bar'><i style='width:{w:.1f}%;background:{colour};animation-delay:{delay:.2f}s'>"
+            f"</i></div></div>")
 
 
 def header(title: str, sub: str | None = None, intro: str | None = None,
@@ -290,7 +356,8 @@ def headline_numbers() -> dict:
                      "rec_max": model.get("max_possible_recall_top20"),
                      "n_images": int(model["n_test_images"]), "n_fields": int(model["n_test_fields"]),
                      "stressed_share": model["stressed_share"], "file": p.name, "fake": fake,
-                     "model": str(model.get("model", "v2"))}
+                     "model": str(model.get("model", "v2")),
+                     "val_auc": float(model["val_auc"]) if "val_auc" in model and pd.notna(model["val_auc"]) else None}
     p, fake = latest("e3_*seeds*[0-9].csv")
     if p is not None:
         d = pd.read_csv(p)
@@ -298,6 +365,50 @@ def headline_numbers() -> dict:
         out["e3"] = {k: med.get(k) for k in med.index}
         out["e3"].update({"file": p.name, "fake": fake, "n_fields": d["seed"].nunique()})
     return out
+
+
+@st.cache_data
+def soil_test() -> dict | None:
+    """E4 (T2): AUC on normal vs lighter soil for ndvi, v2 and v3, from e4_summary.csv (wide) or
+    e4_*.csv in the long form (model, soil, auc). None when T2 has not run E4."""
+    p = OUT / "e4_summary.csv"
+    if not p.exists():
+        p, _ = latest("e4_*.csv")
+    if p is None or not p.exists():
+        return None
+    d = pd.read_csv(p)
+    if {"model", "normal", "lighter_soil"} <= set(d.columns):
+        rows = {r["model"]: {"normal": float(r["normal"]), "lighter": float(r["lighter_soil"])} for _, r in d.iterrows()}
+        verdict = str(d["verdict"].iloc[0]) if "verdict" in d.columns else ""
+    elif {"model", "soil", "auc"} <= set(d.columns):
+        piv = d.pivot_table(index="model", columns="soil", values="auc", aggfunc="median")
+        rows = {m: {"normal": float(piv.at[m, "normal"]), "lighter": float(piv.at[m, "lighter"])} for m in piv.index}
+        verdict = ""
+    else:
+        return None
+    for r in rows.values():
+        r["drop"] = r["normal"] - r["lighter"]
+    if not verdict and {"v2", "v3"} <= set(rows):      # long form has no verdict: apply the config pass mark
+        ratio = float(((get_raw_config().get("t2") or {}).get("e4_pass_ratio") or {}).get("value", 0.5))
+        verdict = "PASS" if rows["v3"]["drop"] <= ratio * max(rows["v2"]["drop"], 0) else "FAIL"
+    return {"models": rows, "verdict": verdict, "file": p.name, "fake": "FAKE" in p.name}
+
+
+@st.cache_data
+def satellite_screen() -> dict | None:
+    """T2's simulated satellite screen (10 m NDVI from the aerial images), test split. None if absent."""
+    p = OUT / "satellite_screen.csv"
+    if not p.exists():
+        return None
+    d = pd.read_csv(p)
+    row = d[d["split"] == "test"]
+    if row.empty:
+        return None
+    r = row.iloc[0]
+    return {"precision": float(r["screen_precision"]), "recall": float(r["screen_recall"]),
+            "stressed_share": float(r["stressed_share"]), "lift": float(r["lift_vs_random"]),
+            "flagged_share": float(r["flagged_share"]), "pixel_m": float(r["pixel_m"]),
+            "crops": int(r["crops"]), "fields": int(r["fields"]), "file": p.name}
 
 
 @st.cache_data

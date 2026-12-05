@@ -13,7 +13,8 @@ st_testing = pytest.importorskip("streamlit.testing.v1")
 pytest.importorskip("plotly")
 ROOT = Path(__file__).resolve().parent.parent
 APP = str(ROOT / "app" / "app.py")
-VIEWS = ["how", "mission", "twin", "drone", "farm", "evidence", "model", "hardware", "business", "limits"]
+VIEWS = ["how", "mission", "twin", "drone", "farm", "buyer", "evidence", "model", "tech", "hardware", "business",
+         "limits"]
 
 
 def page(view: str, **state):
