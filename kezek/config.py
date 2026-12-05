@@ -7,11 +7,11 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PATH = ROOT / "config.yaml"
-SECTIONS = ("sim", "experiments")
+SECTIONS = ("sim", "experiments", "visits")
 
 
 def load_config(path: str | Path | None = None, **overrides) -> dict:
-    """Flat dict of every value in the sim and experiments sections.
+    """Flat dict of every value in the sim, experiments and visits sections.
 
     Keyword overrides win, e.g. load_config(verify_ticks=1) in tests.
     """

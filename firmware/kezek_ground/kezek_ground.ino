@@ -5,7 +5,8 @@
 //     and prints each one to USB serial as one JSON line for the Kezek app.
 //   * BOOT button (GPIO 0) toggles the "ground link": the app sees {"t":"link","up":0}
 //     and switches the simulation to ground-link-lost at that moment.
-//   * Forwards LED commands from the app to the drone board ({"t":"cmd","id":2,"op":"verify"}).
+//   * Forwards LED commands from the app to the drone board ({"t":"cmd","id":2,"op":"verify"}),
+//     including v3's "proven" (three blinks: Drone 2's proof flight showed a fix worked).
 //   * Built-in LED (GPIO 2): on = ground link up, off = link cut.
 //
 // Arduino IDE: Boards Manager -> "esp32 by Espressif" (2.x or 3.x both work).
@@ -27,7 +28,7 @@ struct __attribute__((packed)) Packet {
   uint8_t magic;   // 'K'
   uint8_t type;    // 1 = heartbeat (drone -> ground), 2 = command (ground -> drone)
   uint8_t id;      // drone id (2 in the demo)
-  uint8_t op;      // command: 1 = verify (LED on), 0 = fly (LED off)
+  uint8_t op;      // command: 1 = verify (LED on), 0 = fly (LED off), 2 = fix proven (3 blinks)
   uint32_t seq;    // heartbeat counter
 };
 
@@ -71,12 +72,13 @@ void sendCommand(uint8_t id, uint8_t op) {
 }
 
 void handleLine(const String &s) {
-  // Tiny parser for {"t":"cmd","id":2,"op":"verify"} / "fly". No JSON library needed.
+  // Tiny parser for {"t":"cmd","id":2,"op":"verify"} / "fly" / "proven". No JSON library needed.
   if (s.indexOf("\"t\":\"cmd\"") < 0) return;
   int i = s.indexOf("\"id\":");
   uint8_t id = (i >= 0) ? (uint8_t)s.substring(i + 5).toInt() : 2;
   if (s.indexOf("\"op\":\"verify\"") >= 0) sendCommand(id, 1);
   else if (s.indexOf("\"op\":\"fly\"") >= 0) sendCommand(id, 0);
+  else if (s.indexOf("\"op\":\"proven\"") >= 0) sendCommand(id, 2);
 }
 
 void setup() {

@@ -17,6 +17,7 @@ drones need a flight controller, GPS and a camera; we built the brain, not the a
 | **Unplug the power bank** | After 1.5 s of silence (`hardware.heartbeat_timeout_s`), Drone 2 is lost at that frame of the mission |
 | **Press BOOT on the ground board** | Ground link cut at that frame (press again to restore); ground board LED goes off |
 | Simulated Drone 2 verifying a plot | Drone board LED on |
+| Simulated Drone 2's proof flight shows a fix worked (Mission control, **Fix and prove**, v3) | Drone board LED blinks three times |
 
 Code: `firmware/kezek_ground/kezek_ground.ino`, `firmware/kezek_drone/kezek_drone.ino`,
 `kezek/hardware.py` (message parsing, heartbeat timeout, serial reader, virtual boards),
@@ -83,6 +84,10 @@ One JSON object per line on USB serial (115200 baud). Over the air, the boards s
 | ground -> app | `{"t":"hb","id":2,"seq":17,"rssi":-48}` | Heartbeat from drone board 2 (signal strength in dBm) |
 | ground -> app | `{"t":"link","up":0}` | BOOT pressed: link cut (`1` = restored) |
 | app -> ground -> drone | `{"t":"cmd","id":2,"op":"verify"}` / `"fly"` | LED on / off |
+| app -> ground -> drone | `{"t":"cmd","id":2,"op":"proven"}` | Three blinks: a proof flight showed a fix worked (v3). Radio packet `op = 2` |
+
+Re-flash both boards after pulling v3: the old firmware ignores `"proven"`, so nothing breaks, but
+the board will not blink.
 
 ## 7. How a real Kezek drone would work (roadmap, not built)
 
