@@ -13,7 +13,8 @@ st_testing = pytest.importorskip("streamlit.testing.v1")
 pytest.importorskip("plotly")
 ROOT = Path(__file__).resolve().parent.parent
 APP = str(ROOT / "app" / "app.py")
-VIEWS = ["mission", "twin", "drone", "farm", "evidence", "model", "hardware", "business", "limits"]
+VIEWS = ["how", "mission", "twin", "drone", "farm", "buyer", "evidence", "model", "tech", "hardware", "business",
+         "limits"]
 
 
 def page(view: str, **state):
@@ -37,7 +38,7 @@ def test_app_entry_loads_overview():
     at = st_testing.AppTest.from_file(APP, default_timeout=180)
     at.run()
     assert not at.exception, at.exception
-    assert any("Which plot to check first" in m.value for m in at.markdown)
+    assert any("Find it. Fix it. Prove it." in m.value for m in at.markdown)
 
 
 @pytest.mark.parametrize("view", VIEWS)

@@ -17,6 +17,7 @@ def render():
     st.dataframe(pd.DataFrame([
         {"Part": "Aerial photos and labels", "Status": "Real", "Detail": "Agriculture-Vision (CVPR 2020), US farms, aircraft imagery. Not satellite."},
         {"Part": "AI scores", "Status": "Real", "Detail": "Trained and tested on different fields; test scored once."},
+        {"Part": "Kezek drone", "Status": "Designed, not built", "Detail": "3D design and parts list ($610-880, our estimate). First drones after the hackathon."},
         {"Part": "Drones flying", "Status": "Simulated", "Detail": "Grid simulator; time = share of a full sweep, not minutes."},
         {"Part": "Drone-to-drone radio", "Status": "Simulated", "Detail": "Assumed perfect: no range limits or lost messages."},
         {"Part": "Heartbeat and link loss", "Status": "Simulated + real ESP32 stand-in", "Detail": "Two ESP32 boards send a real ESP-NOW heartbeat."},
@@ -28,9 +29,15 @@ def render():
     st.markdown("### How we talk about it")
     st.dataframe(pd.DataFrame([
         ("Our drones autonomously inspect fields", "Simulated drones in a laptop simulation"),
+        ("We built our drone", "We designed our drone; this demo is its digital twin"),
         ("We use satellite imagery", "Aerial imagery captured by aircraft; satellite is a roadmap item"),
         ("Our AI detects crop disease", "It flags likely drying, weeds or nutrient problems for a person to verify"),
-        ("Our model is 95% accurate", "AUC 0.84 and 97% precision in the top 20%, on held-out fields"),
+        ("Our model is 95% accurate", "AUC 0.84 and 96% precision in the top 20% (v3 model), on held-out US fields"),
+        ("Satellite-proven", "A simulated 10 m satellite screen was no better than random on our test fields; "
+                             "the satellite is one input to the visit list, never proof"),
+        ("It predicts yield", "It ranks which plots to check first; it does not forecast harvests"),
+        ("It works on Kyrgyz fields today", "Tested on held-out US fields; the soil test (E4) is a good sign; "
+                                            "the pilot will collect and test on local photos"),
         ("A decentralized drone swarm", "Three simulated drones that share work when the ground link drops"),
         ("It never fails", "In simulation, after the link dropped at 40%, hybrid still found 94% vs 54%"),
         ("It saves water / money", "We have not measured savings; the pilot will"),
@@ -56,6 +63,8 @@ def render():
 - FAO Family Farming Knowledge Platform: Kyrgyzstan (about 1 million family farms, about 2.7 ha average)
 - Kaktus.media: Digital Farmer 2025 exhibition report (Apr 2025)
 - 24.kg (Apr 2026) and Economist.kg (Dec 2025): draft drone flight rules
+- Economist.kg (8 Oct 2026): sugar beet harvest, about 11,800 ha in Kyrgyzstan
+- Economist.kg (30 Oct 2026): 12.65 billion som of subsidised farm loans, about 10,600 borrowers
 - scikit-learn `HistGradientBoostingClassifier` documentation
 """)
     st.caption("Team: T1 simulation and allocator · T2 data and model · T3 app and integration · "

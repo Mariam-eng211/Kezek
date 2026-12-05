@@ -4,7 +4,9 @@
 
 Writes (all in outputs/, which is git-ignored):
   table.csv.gz           features + labels (from python -m kezek.build; --rebuild to redo)
-  scores.csv             image_id, field_id, split, label, score_ndvi, score_model  (contract)
+  scores.csv             image_id, field_id, split, label, score_ndvi, score_model,
+                         score_model_v3 (+ satellite_flag after make_satellite.py)  (contract)
+  v2_v3_compare.csv      AUC, top-20% recall and precision: NDVI, v2, v3 (test)
   thumbs/<image_id>.png  128 px thumbnail of every test image (contract)
   e2_<commit>.csv        AUC and top-20% recall, NDVI vs model, on test (contract)
   e2_report_<commit>.md  everything for the model card and the standup
@@ -75,7 +77,12 @@ def main():
     targets, classes = tmeta["targets"], tmeta["classes"]
     a.data = tmeta.get("data", a.data)
 
+    missing = [c for c in M.V3_RAW if c not in df.columns]
+    if missing:
+        sys.exit(f"The features table has no v3 columns ({missing[:3]}...). It was built "
+                 "with the v2 code: rerun with --rebuild (or python -m kezek.build).")
     df, split_how = D.assign_splits(df, seed=cfg["split_seed"])
+    df = M.add_relative(df)  # v3 field-relative features (per field, label-free)
     rep = [f"# E2 report (commit {commit()})", "", f"- Data: `{a.data}`",
            f"- Classes on disk: {', '.join(classes)}",
            f"- Label: 1 if any of {', '.join(targets)} covers >= "
@@ -123,6 +130,16 @@ def main():
          "recall_top20": M.top_recall(te["label"], s_te_model),
          "precision_top20": M.top_precision(te["label"], s_te_model)},
     ])
+    # ---- v3: same split, same seed, same HistGradientBoosting settings as v2 (`best`)
+    clf3 = M.fit(tr[M.FEATURES_V3], tr["label"], **best)
+    s_val_v3 = clf3.predict_proba(va[M.FEATURES_V3])[:, 1]
+    s_te_v3 = clf3.predict_proba(te[M.FEATURES_V3])[:, 1]
+    spread3 = M.seed_spread(tr, va, best, features=M.FEATURES_V3)
+    val_v3_auc = M.auc(va["label"], s_val_v3)
+    e2 = pd.concat([e2, pd.DataFrame([
+        {"scorer": "Model v3 (soil-robust features)", "auc": M.auc(te["label"], s_te_v3),
+         "recall_top20": M.top_recall(te["label"], s_te_v3),
+         "precision_top20": M.top_precision(te["label"], s_te_v3)}])], ignore_index=True)
     e2["n_test_images"], e2["n_test_fields"] = len(te), te["field_id"].nunique()
     e2["stressed_share"] = te["label"].mean()
     e2["max_possible_recall_top20"] = min(1.0, 0.2 / te["label"].mean())
@@ -144,21 +161,53 @@ def main():
     rep += ["", f"Test AUC gap, field-bootstrap 90% interval: {tlo:+.3f} to {thi:+.3f}",
             f"Leakage alarms: {', '.join(alarms) if alarms else 'none'}"]
 
+    # ---- v2 vs v3 vs NDVI (the v3 handoff table)
+    e2["model"] = ["ndvi", "v2", "v3"]
+    e2.loc[e2["model"] == "v2", "val_auc"] = val_model_auc
+    e2.loc[e2["model"] == "v3", "val_auc"] = val_v3_auc
+    e2.loc[e2["model"] == "ndvi", "val_auc"] = val_ndvi_auc
+    e2.loc[e2["model"] == "v2", "val_seed_spread"] = spr
+    e2.loc[e2["model"] == "v3", "val_seed_spread"] = max(spread3) - min(spread3)
+    e2.loc[e2["model"] == "v2", "n_features"] = len(M.FEATURES_V2)
+    e2.loc[e2["model"] == "v3", "n_features"] = len(M.FEATURES_V3)
+    e2.to_csv(OUT / "v2_v3_compare.csv", index=False)
+    lo3, hi3 = M.field_bootstrap_diff(te, s_te_v3, s_te_model)
+    rep += ["", "## v2 vs v3 (same split, seed and settings; v3 = field-relative, plant-only, SAVI)",
+            "", f"- Features: v2 {len(M.FEATURES_V2)}, v3 {len(M.FEATURES_V3)}",
+            f"- Validation AUC: v2 {val_model_auc:.3f}, v3 {val_v3_auc:.3f}",
+            f"- v3 5-seed validation AUCs: {', '.join(f'{x:.3f}' for x in spread3)} "
+            f"(spread {max(spread3) - min(spread3):.3f})",
+            f"- Test AUC: v2 {e2.loc[1, 'auc']:.3f}, v3 {e2.loc[2, 'auc']:.3f}; "
+            f"v3 minus v2, field-bootstrap 90% interval: {lo3:+.3f} to {hi3:+.3f}",
+            f"- Test precision in top 20%: v2 {e2.loc[1, 'precision_top20']:.1%}, "
+            f"v3 {e2.loc[2, 'precision_top20']:.1%}",
+            "- Normal-soil accuracy is only half the story: E4 (scripts/run_e4.py) tests "
+            "lighter soil."]
+
     # ---- scores.csv (contract) for val + test rows
-    vt = pd.concat([va.assign(_m=s_val_model, _n=s_val_ndvi),
-                    te.assign(_m=s_te_model, _n=s_te_ndvi)], ignore_index=True)
+    vt = pd.concat([va.assign(_m=s_val_model, _n=s_val_ndvi, _m3=s_val_v3),
+                    te.assign(_m=s_te_model, _n=s_te_ndvi, _m3=s_te_v3)], ignore_index=True)
     vt["score_model"] = M.to_unit(vt["_m"]).round(5)
     vt["score_ndvi"] = M.to_unit(vt["_n"]).round(5)
-    vt[["image_id", "field_id", "split", "label", "score_ndvi", "score_model"]] \
-        .to_csv(OUT / "scores.csv", index=False)
+    vt["score_model_v3"] = M.to_unit(vt["_m3"]).round(5)
+    cols = ["image_id", "field_id", "split", "label", "score_ndvi", "score_model",
+            "score_model_v3"]
+    sat = OUT / "satellite_flags.csv"  # from scripts/make_satellite.py, if it has been run
+    if sat.exists():
+        vt = vt.merge(pd.read_csv(sat)[["image_id", "satellite_flag"]], on="image_id",
+                      how="left")
+        vt["satellite_flag"] = vt["satellite_flag"].fillna(0).astype(int)
+        cols.append("satellite_flag")
+    vt[cols].to_csv(OUT / "scores.csv", index=False)
     detail = ["image_id", "src_image", "box", "valid_share"] + \
         [x for x in vt.columns if x.startswith("share_")]
     vt.assign(prob_model=vt["_m"]).loc[:, detail + ["prob_model"]] \
         .to_csv(OUT / "scores_detail.csv", index=False)
 
     joblib.dump(clf, OUT / "model.joblib")
+    joblib.dump(clf3, OUT / "model_v3.joblib")
     (OUT / "model_meta.json").write_text(json.dumps(
-        {"features": M.FEATURES, "params": best, "ndvi_variant": ndvi_name,
+        {"features": M.FEATURES, "features_v3": M.FEATURES_V3, "params": best, "ndvi_variant": ndvi_name,
          "targets": targets, "commit": c, **{k: cfg[k] for k in DEFAULT_CFG}}, indent=2))
     thumbs_done = (OUT / "thumbs").exists() and \
         all((OUT / "thumbs" / f"{i}.png").exists() for i in te["image_id"])

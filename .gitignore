@@ -5,6 +5,7 @@ wheels/
 *.joblib
 *.pt
 *.pth
+*.tar.gz
 
 # Python
 .venv/

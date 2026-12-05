@@ -59,9 +59,9 @@ sim:                       # owner: T1
 
 experiments:               # owner: T1
   kezek_scorer:
-    value: model
+    value: model_v3
     tag: assumption
-    note: "Scores Kezek uses: 'model' (v2 features), 'model_v3' (soil-robust features, once T2 adds score_model_v3), or 'ndvi'. Switch to model_v3 only if scripts/run_v3_compare.py says so"
+    note: "Scores Kezek uses: 'model' (v2 features), 'model_v3' (soil-robust features, once T2 adds score_model_v3), or 'ndvi'. Switched to model_v3 on Dec 5, 2026: run_v3_compare.py found v3 not worse on E1 or E3 and much better on lighter soil (E4)"
   d_cutoff:
     value: 0.25
     tag: assumption
@@ -119,27 +119,87 @@ model:                     # owner: T2 (T1 does not read these; kept here so all
     tag: assumption
     note: "E2 recall is measured in the top 20% of cells by score"
 
-cost:                      # owner: Biz (read by the app's Cost tab). Replace values with interview answers.
-  hectares:
-    value: 50
+cost:                      # owner: Biz (read by the app's Business page). v3: the buyer pays per hectare.
+  price_usd_per_ha_season:
+    value: 5
     tag: assumption
-    note: "Hectares per cooperative; replace with interview answers"
-  inspections_per_season:
-    value: 4
+    note: "Kezek price per hectare per season, drones + AI + dashboard included; paid by the buyer, free for farmers"
+  buyer_hectares:
+    value: 2000
     tag: assumption
-    note: "Drone inspections per season; replace with interview answers"
-  operator_cost_kgs_per_ha:
+    note: "Farmland of one typical first buyer (the pilot size)"
+  ha_per_drone:
+    value: 667
+    tag: assumption
+    note: "Hectares one Kezek drone covers in a season (3 drones per 2,000 ha)"
+  drone_parts_usd:
+    value: 745
+    tag: assumption
+    note: "Parts per Kezek drone: middle of our $610-880 team list, not supplier quotes"
+  drone_life_seasons:
+    value: 3
+    tag: assumption
+    note: "Seasons a drone is used before it is replaced"
+  repairs_share_per_year:
+    value: 0.15
+    tag: assumption
+    note: "Repairs and batteries per year, as a share of the drone cost"
+  field_support_usd_per_buyer:
+    value: 1500
+    tag: assumption
+    note: "Our training, field visits and travel per buyer per season"
+  cloud_alerts_usd_per_buyer:
     value: 300
     tag: assumption
-    note: "What an operator would charge per hectare per inspection; ask Agrodrone.kg in an interview"
-  kezek_fee_kgs_per_ha_season:
-    value: 200
+    note: "Hosting and farmer alerts (SMS) per buyer per season; Sentinel-2 images are free"
+  cost_per_lead_usd:
+    value: 800
     tag: assumption
-    note: "Our proposed software fee per hectare per season"
+    note: "Two meetings with travel ($200), one demo flight day ($300), 30 h of team time at $10/h ($300)"
+  leads_per_win:
+    value: 3
+    tag: assumption
+    note: "Serious leads needed to win one buyer"
+  churn_per_year:
+    value: 0.20
+    tag: assumption
+    note: "Share of buyers who stop each year (average life = 1 / churn)"
+  kgs_per_usd:
+    value: 87.5
+    tag: assumption
+    note: "Approximate exchange rate, only to compare with the Agrodrone.kg price"
   agrodrone_spraying_kgs_per_ha:
     value: 1200
     tag: cited
     note: "Agrodrone.kg spraying price, FAO AgriTech Observatory"
+  kg_sugar_beet_ha:
+    value: 11800
+    tag: cited
+    note: "Sugar beet area in Kyrgyzstan, 2026 (Economist.kg, 8 Oct 2026)"
+  kg_farm_loans:
+    value: 10000
+    tag: cited
+    note: "About 10,600 borrowers of subsidised farm loans in 2026 (Economist.kg, 30 Oct 2026); rounded down"
+  loan_check_usd:
+    value: 20
+    tag: assumption
+    note: "Price of one farm risk check for a bank"
+  uz_cluster_cotton_ha:
+    value: 1010000
+    tag: assumption
+    note: "About 1M ha farmed by Uzbekistan's 140+ cotton cluster companies (plan estimate, to confirm)"
+  world_cropland_ha:
+    value: 1600000000
+    tag: cited
+    note: "World cropland, about 1.6 billion ha (FAO, FAOSTAT land use); used for TAM"
+  central_asia_cropland_ha:
+    value: 32600000
+    tag: cited
+    note: "Cropland of the five Central Asian countries, about 32.6 million ha (Taylor & Francis review; older figure, to update); used for SAM"
+  ask_split_usd:
+    value: {drones: 2240, local_labelled_photos: 2500, pilot_operations: 3000, software: 1500, reserve: 760}
+    tag: assumption
+    note: "Proposed use of the $10,000 investment"
 
 t2:                        # owner: T2 (read by kezek/build.py and scripts/make_scores.py)
   target_classes:
@@ -166,6 +226,35 @@ t2:                        # owner: T2 (read by kezek/build.py and scripts/make_
     value: 512
     tag: cited
     note: "Agriculture-Vision crop size (CVPR 2020 paper)"
+  # ---- v3 (Dec 5, 2026)
+  plant_ndvi:
+    value: 0.2
+    tag: assumption
+    note: "v3 plant-only features and E4 soil mask: pixels with NDVI above this are plant (taskbook: about 0.2). Hard-coded as PLANT_NDVI in kezek/features.py"
+  e4_soil_factor:
+    value: 1.3
+    tag: assumption
+    note: "E4: soil pixels brightened x1.3 on RGB and NIR, clipped to the valid range"
+  e4_pass_ratio:
+    value: 0.5
+    tag: assumption
+    note: "E4 pass mark: v3 AUC drop must be at most 50% of v2's ('much less'); agree with the team before the run"
+  satellite_pixel_m:
+    value: 10
+    tag: cited
+    note: "Sentinel-2 10 m bands (red, NIR)"
+  image_gsd_m:
+    value: 0.1
+    tag: cited
+    note: "Agriculture-Vision: up to 10 cm per pixel (Chiu et al., CVPR 2020); approximate"
+  satellite_flag_share:
+    value: 0.15
+    tag: assumption
+    note: "Satellite screen flags the field-relative bottom 15% of 10 m NDVI pixels"
+  satellite_crop_min_share:
+    value: 0.25
+    tag: assumption
+    note: "A crop counts as inside the flagged area if at least 25% of its 10 m pixels are flagged. All satellite numbers are simulated from aerial images"
 
 hardware:                  # owner: T1 (read by kezek/hardware.py and the Hardware page)
   baud:

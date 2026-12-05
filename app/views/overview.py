@@ -76,11 +76,11 @@ def render():
     with st.container(key="kz_hero"):
         st.markdown(f"<video class='kz-hero-video' src='{VIDEO}' poster='{POSTER}' autoplay muted loop "
                     f"playsinline preload='auto' aria-hidden='true'></video>", unsafe_allow_html=True)
-        st.markdown("<h1 class='kz-hero-h'>Which plot to check first.</h1>", unsafe_allow_html=True)
+        st.markdown("<h1 class='kz-hero-h'>Find it. Fix it. Prove it.</h1>", unsafe_allow_html=True)
         with st.container(key="kz_hero_foot"):
-            st.markdown("<p class='kz-hero-p'>Kezek ranks every plot from one aerial photo and sends drones "
-                        "to the most suspicious ones first. They keep sharing the work when the radio to "
-                        "the ground drops.</p>", unsafe_allow_html=True)
+            st.markdown("<p class='kz-hero-p'>Kezek finds sick crops across hundreds of farms, tells each farmer "
+                        "what to do for free, and proves the fix with a second drone flight. Paid by the "
+                        "company that needs the harvest.</p>", unsafe_allow_html=True)
             if st.button("See it in action", key="kz_go"):
                 st.session_state["kz_autoplay"] = True
                 st.switch_page(st.session_state["_pages"]["Mission control"])
@@ -94,65 +94,81 @@ def body():
     e1, e2, e3 = H["e1"], H["e2"], H["e3"]
 
     st.markdown("<h2 class='kz-sec'>Why Kezek</h2>"
-                "<p class='kz-why'>A cooperative manages dozens of small plots. Walking all of them takes days, "
-                "so dry patches, weeds and nutrient problems are found late. Kezek scores an aerial photo of "
-                "every plot with a small AI model and sends drones to the most suspicious plots first, "
-                "coordinating among themselves even if the ground link drops.</p>"
+                "<p class='kz-why'>Sugar factories, cotton clusters, food processors and agroholdings depend on "
+                "hundreds of supplier farms, but their few agronomists can visit only a few farms a day. Dry "
+                "patches, weeds and nutrient problems are found late, and nobody checks whether the fix worked. "
+                "Kezek ranks the day's farms (riskiest and closest first), sends drones with a small AI model "
+                "to find the exact spot, alerts the farmer for free, and flies again a week later to prove the "
+                "fix. The "
+                "drones keep sharing the work even if the radio to the ground drops.</p>"
                 "<p class='kz-name'><b>Kezek</b> (кезек) means 'turn' or 'queue' in Kyrgyz.</p>",
                 unsafe_allow_html=True)
 
     st.markdown("<h2 class='kz-sec'>What we measured</h2>", unsafe_allow_html=True)
-    a, b, c = st.columns(3, gap="large")
-    with a:
-        if e1:
-            st.markdown(f"<div class='kz-card'><div class='kz-step'>Found sooner · E1</div>"
-                        f"<div class='kz-big'>{e1['kezek']:.0%} <small>vs {e1['sweep']:.0%}</small></div>"
-                        f"<p>Stressed plots found in the first 25% of the mission, Kezek vs a row-by-row sweep. "
-                        f"Median of {e1['n_fields']} held-out fields.</p></div>", unsafe_allow_html=True)
-    with b:
-        if e2:
-            st.markdown(f"<div class='kz-card'><div class='kz-step'>Better than a formula · E2</div>"
-                        f"<div class='kz-big'>{e2['prec_model']:.0%} <small>vs {e2['prec_ndvi']:.0%}</small></div>"
-                        f"<p>Of the model's top-20% picks are truly stressed, vs the NDVI formula "
-                        f"(AUC {e2['auc_model']:.2f} vs {e2['auc_ndvi']:.2f}). {e2['n_images']:,} test images.</p>"
-                        f"</div>", unsafe_allow_html=True)
-    with c:
-        if e3 and e3.get("Link loss, hybrid") is not None:
-            st.markdown(f"<div class='kz-card'><div class='kz-step'>Keeps going · E3</div>"
-                        f"<div class='kz-big'>{e3['Link loss, hybrid']:.0%} "
-                        f"<small>vs {e3['Link loss, central-only']:.0%}</small></div>"
-                        f"<p>Of stressed plots still found when the ground link drops at 40%: drones that "
-                        f"coordinate themselves vs drones that wait for orders.</p></div>", unsafe_allow_html=True)
+    soil = K.soil_test()
+    cards = []
+    if e1:
+        cards.append(K.stat("Found sooner · E1", 100 * e1["kezek"], "%", vs=f"vs {e1['sweep']:.0%}",
+                            body=f"Stressed plots found in the first 25% of the mission, Kezek vs a row-by-row "
+                                 f"sweep. Median of {e1['n_fields']} held-out fields."))
+    if e2:
+        cards.append(K.stat("Better than a formula · E2", 100 * e2["prec_model"], "%", vs=f"vs {e2['prec_ndvi']:.0%}",
+                            body=f"Of the AI's top-20% picks are truly stressed, vs the NDVI formula (AUC "
+                                 f"{e2['auc_model']:.2f} vs {e2['auc_ndvi']:.2f}). {e2['n_images']:,} test images."))
+    if e3 and e3.get("Link loss, hybrid") is not None:
+        cards.append(K.stat("Keeps going · E3", 100 * e3["Link loss, hybrid"], "%",
+                            vs=f"vs {e3['Link loss, central-only']:.0%}",
+                            body="Of stressed plots still found when the ground link drops at 40%: drones that "
+                                 "coordinate themselves vs drones that wait for orders."))
+    if soil and {"v2", "v3"} <= set(soil["models"]):
+        v2, v3 = soil["models"]["v2"], soil["models"]["v3"]
+        cards.append(K.stat("Works on lighter soil · E4", 100 * v3["lighter"] / v3["normal"], "%", decimals=1,
+                            vs=f"vs {100 * v2['lighter'] / v2['normal']:.0f}%",
+                            body="Of the v3 AI's accuracy kept when the soil is made 1.3x brighter, like drier "
+                                 "Central Asian fields; the old v2 model loses much more."))
+    for i, (col, html) in enumerate(zip(st.columns(len(cards) or 1, gap="large"), cards)):
+        with col:
+            st.markdown(html.replace("animation-delay:0.00s", f"animation-delay:{0.12 * i:.2f}s"),
+                        unsafe_allow_html=True)
     if (e1 and e1["fake"]) or (e2 and e2["fake"]):
         st.warning("Some results come from FAKE test scores. Do not use them in the deck.")
 
     st.markdown("<h2 class='kz-sec'>How it works</h2>", unsafe_allow_html=True)
-    steps = [("01", "Look", "One aerial photo per plot (red, green, blue and near-infrared)."),
-             ("02", "Score", "A small AI model rates every plot 0-1: how likely it is stressed."),
-             ("03", "Dispatch", "Each drone flies to the open plot with the best score ÷ (1 + distance), "
-                                "and claims it so no two drones overlap."),
-             ("04", "Verify and report", "Drones confirm up close. The cooperative gets a short to-do list "
-                                         "in Russian or English.")]
+    steps = [("01", "Prioritize", "Today's visit list from the buyer's farm list, last season's problem "
+                                  "farms, farmer calls and a rough satellite look. Riskiest and closest first."),
+             ("02", "Check", "The agronomist flies three drones there. A small AI model scores each plot and "
+                             "every drone takes the best score ÷ (1 + distance), claimed so no two overlap."),
+             ("03", "Fix", "The farmer gets a free alert in Russian or English: where, what, what to do. "
+                           "Outbreaks go to a sprayer, grouped into trips."),
+             ("04", "Prove", "About a week later a second flight checks the plot: proven fixed, treated "
+                             "again, or sent to a sprayer after two tries.")]
     for col, (n, t, text) in zip(st.columns(4, gap="large"), steps):
         with col:
             st.markdown(f"<div class='kz-card'><div class='kz-step'>{n}</div><h4>{t}</h4><p>{text}</p></div>",
                         unsafe_allow_html=True)
+    st.page_link(st.session_state["_pages"]["How it works"], label="Watch it as a 3D film")
 
     st.markdown("<h2 class='kz-sec'>Explore</h2>", unsafe_allow_html=True)
     pages = [("Mission control", "Watch the sweep and Kezek race on the same field, then cut the ground "
                                  "link or lose a drone."),
+             ("Buyer dashboard", "A season across a buyer's farms: the daily visit list, problems found, "
+                                 "fixes proven."),
+             ("Farmer dashboard", "What the farmer gets: map, to-do list, printable report."),
+             ("Evidence", "E1 to E4 on held-out fields, and satellite alone vs drone AI."),
              ("Digital twin", "The field, drones and radio links in 3D."),
              ("The drone", "What a Kezek drone carries, part by part, in 3D."),
-             ("Farmer dashboard", "What the cooperative sees: map, to-do list, printable report."),
-             ("Evidence", "E1, E2 and E3 over 20 held-out fields.")]
-    for col, (title, line) in zip(st.columns(5, gap="large"), pages):
-        with col:
-            st.markdown(f"<div class='kz-card'><h4>{title}</h4><p>{line}</p></div>", unsafe_allow_html=True)
-            st.page_link(st.session_state["_pages"][title], label=f"Open {title}")
+             ("Tech stack", "How the parts fit: camera, AI, planner, radio, dashboards."),
+             ("Business", "Who pays, unit economics, market size, why now and the $10,000 ask.")]
+    for row in (pages[:4], pages[4:]):
+        for col, (title, line) in zip(st.columns(4, gap="large"), row):
+            with col:
+                st.markdown(f"<div class='kz-card'><h4>{title}</h4><p>{line}</p></div>", unsafe_allow_html=True)
+                st.page_link(st.session_state["_pages"][title], label=f"Open {title}")
 
     st.write("")
     st.markdown("<div class='kz-note'><b>What is real and what is simulated.</b> The photos, labels and AI "
                 "scores are real (held-out Agriculture-Vision images of US farms). The drones are simulated "
                 "on a laptop, with time measured as a share of a full sweep. Two ESP32 boards add a real "
-                "radio heartbeat. Nothing here has flown over a Kyrgyz field yet: that is the pilot.</div>",
+                "radio heartbeat. Kezek's own drone is designed (3D model and parts list); we build the first "
+                "ones after the hackathon. Nothing here has flown over a Kyrgyz field yet: that is the pilot.</div>",
                 unsafe_allow_html=True)

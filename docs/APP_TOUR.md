@@ -32,6 +32,21 @@ steps, links to the main pages, and a line saying what is real and what is simul
 Say: *"A cooperative manages dozens of small plots. Walking all of them takes days, so problems are
 found late. Kezek decides which plot gets checked first."*
 
+## 1b. How it works (the 3D film)
+
+A 78-second 3D film of one mission with Kezek's own drones. The field and its scores are made up
+(no dataset images), but the drones follow the same rule as the simulator. Chapters: **The field**,
+**Look** (survey flight), **Score**, **Share** (the score map goes to every drone), **Claim and
+check**, **Link lost** (the drones keep working), **Drone lost** (its plot is released after the
+heartbeat timeout), **Report** (the Russian to-do list), **Inside the drone** (the camera zooms into
+one drone: camera -> Kezek computer -> flight controller -> motors, plus GPS, mesh radio, telemetry
+radio and battery). Controls: Play/Pause, a button per chapter, a scrub bar. Below the film: the
+steps as a table, and where each piece of information travels (cable, MAVLink, mesh radio, telemetry
+radio; the internet only to send the report).
+
+Say: *"This is how our drone and our software work together: the drones decide among themselves,
+keep going without the ground link, and the farmer gets a list."*
+
 ## 2. Mission control (the live demo)
 
 | Control | What it does |
@@ -83,8 +98,8 @@ flight controller, GPS, companion computer, camera (RGB + near-infrared gimbal a
 sensor on the belly), mesh radio, telemetry radio, battery, motors and propellers. Below: the parts
 table, the cost estimate ($610-880, our own list) and how the drone would connect over MAVLink.
 
-Say: *"This is what the drone would carry. We built the brain, not the airframe: operators run Kezek
-on drones they already own."*
+Say: *"This is our drone. We design and build our own drones and the software that runs on them.
+Today it is a digital twin; we build the first ones after the hackathon."*
 
 ## 4. Farmer dashboard (where farmers see results)
 

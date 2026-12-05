@@ -1,4 +1,4 @@
-"""Farmer dashboard: what the cooperative's agronomist sees after a flight.
+"""Farmer dashboard: what the buyer's agronomist sees after a flight, and what the farmer gets.
 
 In a real deployment this page is opened on a phone or laptop after the operator's flight
 (same app, hosted by the operator), or printed with the download button.
@@ -68,10 +68,10 @@ def render():
     ts = K.get_t_sweep(seed)
 
     K.header(f"{T('title')} #{seed}", T('subtitle'),
-             "This is the screen the cooperative's agronomist opens after a flight: a map of the field, "
+             "This is the screen the buyer's agronomist opens after a flight: a map of the field, "
              "the plots to visit today, and what each drone confirmed. Language: the Field button."
              if L == "en" else
-             "Этот экран агроном кооператива открывает после полёта: карта поля, участки на сегодня "
+             "Этот экран агроном компании-покупателя открывает после полёта: карта поля, участки на сегодня "
              "и что подтвердил каждый дрон. Язык: кнопка Field.", field=True, lang=True)
     pct = st.select_slider(T("flight_time"), options=sorted({10, 25, 50, 75, 100, round(100 * res.t_end / ts)}),
                            value=25, key="farm_pct",
