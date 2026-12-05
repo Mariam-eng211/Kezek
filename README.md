@@ -34,6 +34,7 @@ folder, `e2_*.csv`, `e2_report_*.md` and `timing.txt`. They are never committed 
 | Page | What it shows |
 |---|---|
 | Overview | A full-screen video of the drone hovering; **See it in action** opens Mission control and starts the demo. Below: why Kezek, the three measured numbers, how it works |
+| How it works | A 78-second 3D film: survey, scoring, three drones sharing the work, link and drone loss, the farmer's report, then a zoom into one drone showing how the software and hardware connect |
 | Mission control | Row sweep vs Kezek on the same field; ground-link loss; drone loss |
 | Digital twin | The field, drones, ground station and radio links in 3D, with a plot inspector |
 | The drone | An interactive 3D model of a Kezek drone, the parts it carries, and how it would connect |

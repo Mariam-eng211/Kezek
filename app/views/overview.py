@@ -137,6 +137,7 @@ def body():
         with col:
             st.markdown(f"<div class='kz-card'><div class='kz-step'>{n}</div><h4>{t}</h4><p>{text}</p></div>",
                         unsafe_allow_html=True)
+    st.page_link(st.session_state["_pages"]["How it works"], label="Watch it as a 3D film")
 
     st.markdown("<h2 class='kz-sec'>Explore</h2>", unsafe_allow_html=True)
     pages = [("Mission control", "Watch the sweep and Kezek race on the same field, then cut the ground "
@@ -154,5 +155,6 @@ def body():
     st.markdown("<div class='kz-note'><b>What is real and what is simulated.</b> The photos, labels and AI "
                 "scores are real (held-out Agriculture-Vision images of US farms). The drones are simulated "
                 "on a laptop, with time measured as a share of a full sweep. Two ESP32 boards add a real "
-                "radio heartbeat. Nothing here has flown over a Kyrgyz field yet: that is the pilot.</div>",
+                "radio heartbeat. Kezek's own drone is designed (3D model and parts list); we build the first "
+                "ones after the hackathon. Nothing here has flown over a Kyrgyz field yet: that is the pilot.</div>",
                 unsafe_allow_html=True)

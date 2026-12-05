@@ -131,11 +131,15 @@ cost:                      # owner: Biz (read by the app's Cost tab). Replace va
   operator_cost_kgs_per_ha:
     value: 300
     tag: assumption
-    note: "What an operator would charge per hectare per inspection; ask Agrodrone.kg in an interview"
+    note: "Flight cost per hectare per inspection (certified pilot, travel, batteries); ask Agrodrone.kg in an interview"
   kezek_fee_kgs_per_ha_season:
     value: 200
     tag: assumption
-    note: "Our proposed software fee per hectare per season"
+    note: "Our proposed fee per hectare per season for Kezek drones + software (inspection as a service)"
+  drone_parts_usd:
+    value: 745
+    tag: assumption
+    note: "Parts per Kezek drone: middle of our $610-880 team list, not supplier quotes"
   agrodrone_spraying_kgs_per_ha:
     value: 1200
     tag: cited
